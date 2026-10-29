@@ -24,7 +24,7 @@ class PlayerActionServiceTest {
         return faculty
     }
 
-    /** Prüft Teil 1: 1 AP wird abgezogen, die Handkarte abgeworfen und 2 Karten gezogen. */
+    /** Prüft Teil 1: Handkarte wird abgeworfen und 2 Karten gezogen, der AP wird noch nicht abgezogen. */
     @Test
     fun testStartAdjustStrategy() {
         val rootService = RootService()
@@ -35,14 +35,14 @@ class PlayerActionServiceTest {
         val drawn = rootService.playerActionService.startAdjustStrategy(discardCard)
 
         assertEquals(2, drawn.size)
-        assertEquals(1, faculty.actionPoints)
+        assertEquals(2, faculty.actionPoints)
         assertEquals(4, faculty.handCards.size)
         assertFalse(faculty.handCards.any { it === discardCard })
         assertEquals(1, game.discardStack.size)
         assertEquals(3, game.drawStack.size)
     }
 
-    /** Prüft Teil 2: Eine Karte wird behalten, die andere abgeworfen. */
+    /** Prüft Teil 2: Eine Karte wird behalten, die andere abgeworfen und 1 AP wird abgezogen. */
     @Test
     fun testFinishAdjustStrategy() {
         val rootService = RootService()
@@ -52,6 +52,7 @@ class PlayerActionServiceTest {
         val drawn = rootService.playerActionService.startAdjustStrategy(faculty.handCards[0])
         rootService.playerActionService.finishAdjustStrategy(drawn[1])
 
+        assertEquals(1, faculty.actionPoints)
         assertEquals(5, faculty.handCards.size)
         assertTrue(faculty.handCards.any { it === drawn[1] })
         assertFalse(faculty.handCards.any { it === drawn[0] })

@@ -15,8 +15,9 @@ class PlayerActionService(val rootService: RootService) : AbstractRefreshingServ
     /**
      * Ticket #20: Strategie anpassen, Teil 1 (User Story 7).
      *
-     * Kostet 1 Aktionspunkt. Wirft die ausgewählte Handkarte ab und zieht 2 Karten
-     * vom Nachziehstapel. Danach muss [finishAdjustStrategy] aufgerufen werden.
+     * Wirft die ausgewählte Handkarte ab und zieht 2 Karten vom Nachziehstapel.
+     * Danach muss [finishAdjustStrategy] aufgerufen werden. Der Aktionspunkt wird erst
+     * am Ende der Spielaktion in [finishAdjustStrategy] abgezogen.
      *
      * @param discardCard Handkarte, die abgeworfen wird
      * @return die zwei gezogenen Karten, aus denen eine behalten wird
@@ -36,11 +37,13 @@ class PlayerActionService(val rootService: RootService) : AbstractRefreshingServ
         require(discardCard in faculty.handCards) { "Die Karte liegt nicht auf der Hand." }
         check(game.drawStack.size >= 2) { "Der Nachziehstapel hat zu wenige Karten." }
 
-        // 1 AP abziehen, Handkarte abwerfen, 2 Karten ziehen.
-        faculty.actionPoints -= 1
+        // Handkarte abwerfen und 2 Karten ziehen.
         faculty.handCards.remove(discardCard)
         game.discardStack.push(discardCard)
         drawnCards = List(2) { game.drawStack.pop() }
+
+        // Danach muss die GUI aktualisiert werden.
+        onAllRefreshables { refreshAfterAction() }
 
         return drawnCards
     }
@@ -49,6 +52,7 @@ class PlayerActionService(val rootService: RootService) : AbstractRefreshingServ
      * Ticket #20: Strategie anpassen, Teil 2 (User Story 7).
      *
      * Der Spieler behält eine der beiden gezogenen Karten, die andere wird abgeworfen.
+     * Am Ende der Spielaktion wird 1 Aktionspunkt abgezogen.
      *
      * @param keepCard die gezogene Karte, die behalten wird
      *
@@ -68,5 +72,9 @@ class PlayerActionService(val rootService: RootService) : AbstractRefreshingServ
         faculty.handCards.add(keepCard)
         game.discardStack.push(otherCard)
         drawnCards = emptyList()
+
+        // Ende der Spielaktion: 1 Aktionspunkt abziehen und GUI aktualisieren.
+        faculty.actionPoints -= 1
+        onAllRefreshables { refreshAfterAction() }
     }
 }
