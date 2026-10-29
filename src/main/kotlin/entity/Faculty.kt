@@ -2,21 +2,33 @@ package entity
 
 import tools.aqua.bgw.util.Stack
 
-class Faculty {
+/*Fakultät, also ein Spieler
+* @property name Name der Fakultät
+*/
+class Faculty(val name : String) {
 
-    val name : String = TODO()
-
+    /*verbleibende Aktionspunkte*/
     var actionPoints : Int = 0
 
+    /*durch Publikationen erzielte Forschungspunkte*/
     var researchPoints : Int = 0
 
-    var researchActivity : Map<CardSuit, Stack<ResearchCard>>
+    /*die offenen Publikationsstapel jeder Fakultät*/
+    var researchActivity : Map<CardSuit, Stack<ResearchCard>> = CardSuit.values().associateWith{ Stack<ResearchCard>() }
 
+    /*Handkarten (max. 6)*/
     val handCards : MutableList<ResearchCard> = mutableListOf()
 
-    var publications : MutableList<ResearchCard> = mutableListOf()
+    /*Publikationsstapel, offen für alle*/
+    val publications : MutableList<ResearchCard> = mutableListOf()
 
-    fun resetActionPoints() : Unit { TODO()}
+    /*Setzt AP für einen neuen Zug zurück*/
+    fun resetActionPoints() : Unit {
+        actionPoints = 2
+    }
 
-    fun addResearch(researchCard : ResearchCard) : Unit {TODO()}
+    /*Legt die Karte offen auf den Stapel ihres Teilgebiets*/
+    fun addResearch(researchCard : ResearchCard) : Unit {
+        researchActivity.getValue(researchCard.suit).push(researchCard)
+    }
 }

@@ -2,19 +2,27 @@ package entity
 
 import tools.aqua.bgw.util.Stack
 
-class FacultyGame(val faculties : MutableList<Faculty>) {
+/*Der gesamte Spielzustand
+* @property faculties die teilnehmenden Fakultäten, in Spielreihenfolge
+* @property drawStack der Nachziehstapel
+*/
+class FacultyGame(val faculties : MutableList<Faculty>, val drawStack : Stack<ResearchCard> = Stack()) {
 
+    /*Index der Fakultät, die gerade dran ist*/
     var facultyAtTurn : Int = 0
 
+    /*Verbleibende Züge bis zum Spielende, solange noch kein Spiel angefangen hat -1*/
     var endgameTurnsLeft : Int = -1
 
-    var drawStack : Stack<ResearchCard> = Stack()
-
+    /*Ablagestapel*/
     var discardStack : Stack<ResearchCard> = Stack()
 
+    /*Zentrale Literatur, älteste Karte steht vorne, die neueste am Ende*/
     var centralLiterature : MutableList<ResearchCard> = mutableListOf()
 
+    /*nächsten Spieler im Uhrzeigersinn bestimmen*/
     fun nextFaculty() : Unit {
+        facultyAtTurn = (facultyAtTurn + 1) % faculties.size
 
     }
 }
