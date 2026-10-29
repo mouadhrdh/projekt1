@@ -14,7 +14,7 @@ class Faculty(val name : String) {
     var researchPoints : Int = 0
 
     /*die offenen Publikationsstapel jeder Fakultät*/
-    var researchActivity : Map<CardSuit, Stack<ResearchCard>> = CardSuit.values().associateWith{ Stack<ResearchCard>() }
+    var researchActivity : Map<CardSuit, Stack<ResearchCard>> = CardSuit.entries.associateWith{ Stack<ResearchCard>() }
 
     /*Handkarten (max. 6)*/
     val handCards : MutableList<ResearchCard> = mutableListOf()
@@ -23,12 +23,12 @@ class Faculty(val name : String) {
     val publications : MutableList<ResearchCard> = mutableListOf()
 
     /*Setzt AP für einen neuen Zug zurück*/
-    fun resetActionPoints() : Unit {
+    fun resetActionPoints() {
         actionPoints = 2
     }
 
     /*Legt die Karte offen auf den Stapel ihres Teilgebiets*/
-    fun addResearch(researchCard : ResearchCard) : Unit {
+    fun addResearch(researchCard : ResearchCard) {
         researchActivity.getValue(researchCard.suit).push(researchCard)
     }
 }
