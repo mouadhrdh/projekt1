@@ -20,6 +20,7 @@ class GameService(private val rootService: RootService) : AbstractRefreshingServ
             if (i>0 && spieler.researchPoints < sortierteSpieler[i-1].researchPoints) {
                 aktuellerRang = i+1
             }
+
             rangliste.add(Pair(aktuellerRang, spieler))
         }
         return rangliste
