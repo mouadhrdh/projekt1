@@ -26,6 +26,5 @@ class FacultyGame(val faculties : MutableList<Faculty>, val drawStack : Stack<Re
     /*nächsten Spieler im Uhrzeigersinn bestimmen*/
     fun nextFaculty() {
         facultyAtTurn = (facultyAtTurn + 1) % faculties.size
-
     }
 }
