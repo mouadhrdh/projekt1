@@ -85,18 +85,37 @@ class PlayerActionServiceTest {
         assertEquals(2, faculty.actionPoints)
     }
 
-    /** Prüft, dass die Aktion bei zu kleinem Nachziehstapel verhindert wird. */
+    /** Prüft: Hat der Nachziehstapel nur noch eine Karte, wird nur diese gezogen und behalten. */
     @Test
-    fun testStartAdjustStrategyWithSmallDrawStack() {
+    fun testAdjustStrategyWithOneCardLeft() {
         val rootService = RootService()
         val faculty = setupGame(rootService)
         val game = rootService.currentGame!!
         repeat(4) { game.drawStack.pop() }
 
+        val drawn = rootService.playerActionService.startAdjustStrategy(faculty.handCards[0])
+        assertEquals(1, drawn.size)
+        rootService.playerActionService.finishAdjustStrategy(drawn[0])
+
+        assertEquals(5, faculty.handCards.size)
+        assertEquals(1, faculty.actionPoints)
+        assertEquals(1, game.discardStack.size)
+        assertEquals(0, game.drawStack.size)
+    }
+
+    /** Prüft, dass die Aktion bei leerem Nachziehstapel verhindert wird. */
+    @Test
+    fun testStartAdjustStrategyWithEmptyDrawStack() {
+        val rootService = RootService()
+        val faculty = setupGame(rootService)
+        val game = rootService.currentGame!!
+        repeat(5) { game.drawStack.pop() }
+
         assertThrows(IllegalStateException::class.java) {
             rootService.playerActionService.startAdjustStrategy(faculty.handCards[0])
         }
         assertEquals(2, faculty.actionPoints)
+        assertEquals(5, faculty.handCards.size)
     }
 
     /** Prüft, dass Teil 2 ohne Teil 1 nicht möglich ist. */
