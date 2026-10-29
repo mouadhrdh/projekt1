@@ -1,11 +1,3 @@
 package entity
 
-class ResearchCard {
-
-    val value : CardValue = TODO()
-
-    val suit : CardSuit = TODO()
-
-
-
-}
+class ResearchCard(val value: CardValue, val suit: CardSuit)
