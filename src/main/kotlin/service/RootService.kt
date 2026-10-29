@@ -14,7 +14,7 @@ class RootService {
 
     val playerActionService: PlayerActionService = PlayerActionService(this)
 
-    private var currentGame: FacultyGame? = null
+    var currentGame: FacultyGame? = null
 
     fun addRefreshable(newRefreshable: Refreshable) {
         gameService.addRefreshable(newRefreshable)
