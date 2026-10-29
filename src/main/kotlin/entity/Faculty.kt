@@ -2,9 +2,7 @@ package entity
 
 import tools.aqua.bgw.util.Stack
 
-class Faculty {
-
-    val name : String = TODO()
+class Faculty( val name : String ) {
 
     var actionPoints : Int = 0
 
