@@ -1,0 +1,15 @@
+package entity
+
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
+
+class CardValueTest {
+    fun toStringReturnCorrectRepresentation() {
+        assertEquals("2", CardValue.TWO.toString())
+        assertEquals("10", CardValue.TEN.toString())
+        assertEquals("J", CardValue.JACK.toString())
+        assertEquals("Q", CardValue.QUEEN.toString())
+        assertEquals("K", CardValue.KING.toString())
+        assertEquals("A", CardValue.ACE.toString())
+    }
+}
