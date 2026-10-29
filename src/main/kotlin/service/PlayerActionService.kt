@@ -9,21 +9,22 @@ import entity.ResearchCard
  */
 class PlayerActionService(val rootService: RootService) : AbstractRefreshingService() {
 
-    /** Die zwei gezogenen Karten, von denen der Spieler bei "Strategie anpassen" eine behält. */
+    /** Die gezogenen Karten (1 oder 2), von denen der Spieler bei "Strategie anpassen" eine behält. */
     private var drawnCards: List<ResearchCard> = emptyList()
 
     /**
      * Ticket #20: Strategie anpassen, Teil 1 (User Story 7).
      *
      * Wirft die ausgewählte Handkarte ab und zieht 2 Karten vom Nachziehstapel.
-     * Danach muss [finishAdjustStrategy] aufgerufen werden. Der Aktionspunkt wird erst
-     * am Ende der Spielaktion in [finishAdjustStrategy] abgezogen.
+     * Liegt nur noch eine Karte auf dem Nachziehstapel, wird nur diese gezogen und
+     * muss behalten werden. Danach muss [finishAdjustStrategy] aufgerufen werden.
+     * Der Aktionspunkt wird erst am Ende der Spielaktion in [finishAdjustStrategy] abgezogen.
      *
      * @param discardCard Handkarte, die abgeworfen wird
-     * @return die zwei gezogenen Karten, aus denen eine behalten wird
+     * @return die gezogenen Karten (1 oder 2), aus denen eine behalten wird
      *
      * @throws IllegalStateException wenn kein Spiel läuft, die Aktion bereits gestartet wurde,
-     * Aktionspunkte fehlen oder der Nachziehstapel weniger als 2 Karten hat
+     * Aktionspunkte fehlen oder der Nachziehstapel leer ist
      * @throws IllegalArgumentException wenn [discardCard] nicht auf der Hand des Spielers liegt
      */
     fun startAdjustStrategy(discardCard: ResearchCard): List<ResearchCard> {
@@ -32,15 +33,16 @@ class PlayerActionService(val rootService: RootService) : AbstractRefreshingServ
 
         val faculty = game.faculties[game.facultyAtTurn]
 
-        // Die Aktion wird bei fehlenden Aktionspunkten verhindert.
+        // Die Aktion wird bei fehlenden Aktionspunkten oder leerem Nachziehstapel verhindert.
         check(faculty.actionPoints >= 1) { "Nicht genug Aktionspunkte." }
         require(discardCard in faculty.handCards) { "Die Karte liegt nicht auf der Hand." }
-        check(game.drawStack.size >= 2) { "Der Nachziehstapel hat zu wenige Karten." }
+        check(game.drawStack.size >= 1) { "Der Nachziehstapel ist leer." }
 
-        // Handkarte abwerfen und 2 Karten ziehen.
+        // Handkarte abwerfen und 2 Karten ziehen (oder nur 1, wenn nur noch eine da ist).
+        // Der Aktionspunkt wird erst am Ende der Spielaktion abgezogen.
         faculty.handCards.remove(discardCard)
         game.discardStack.push(discardCard)
-        drawnCards = List(2) { game.drawStack.pop() }
+        drawnCards = List(minOf(2, game.drawStack.size)) { game.drawStack.pop() }
 
         // Danach muss die GUI aktualisiert werden.
         onAllRefreshables { refreshAfterAction() }
@@ -51,8 +53,8 @@ class PlayerActionService(val rootService: RootService) : AbstractRefreshingServ
     /**
      * Ticket #20: Strategie anpassen, Teil 2 (User Story 7).
      *
-     * Der Spieler behält eine der beiden gezogenen Karten, die andere wird abgeworfen.
-     * Am Ende der Spielaktion wird 1 Aktionspunkt abgezogen.
+     * Der Spieler behält eine der gezogenen Karten, die andere (falls vorhanden) wird
+     * abgeworfen. Am Ende der Spielaktion wird 1 Aktionspunkt abgezogen.
      *
      * @param keepCard die gezogene Karte, die behalten wird
      *
@@ -62,15 +64,14 @@ class PlayerActionService(val rootService: RootService) : AbstractRefreshingServ
      */
     fun finishAdjustStrategy(keepCard: ResearchCard) {
         val game = checkNotNull(rootService.currentGame) { "Es läuft kein Spiel." }
-        check(drawnCards.size == 2) { "Strategie anpassen wurde nicht gestartet." }
+        check(drawnCards.isNotEmpty()) { "Strategie anpassen wurde nicht gestartet." }
         require(drawnCards.any { it === keepCard }) { "Die Karte wurde nicht gezogen." }
 
         val faculty = game.faculties[game.facultyAtTurn]
-        val otherCard = drawnCards.first { it !== keepCard }
 
-        // Eine Karte behalten, die andere abwerfen.
+        // Eine Karte behalten, die andere (falls vorhanden) abwerfen.
         faculty.handCards.add(keepCard)
-        game.discardStack.push(otherCard)
+        drawnCards.filter { it !== keepCard }.forEach { game.discardStack.push(it) }
         drawnCards = emptyList()
 
         // Ende der Spielaktion: 1 Aktionspunkt abziehen und GUI aktualisieren.
