@@ -3,8 +3,12 @@ package entity
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
+
 class CardValueTest {
-    fun toStringReturnCorrectRepresentation() {
+
+    /** Prüft, ob die Kartenwerte korrekt als Strings dargestellt werden*/
+    @Test
+    fun toStringReturnsCorrectRepresentation() {
         assertEquals("2", CardValue.TWO.toString())
         assertEquals("10", CardValue.TEN.toString())
         assertEquals("J", CardValue.JACK.toString())

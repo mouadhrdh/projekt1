@@ -5,7 +5,9 @@ import org.junit.jupiter.api.Test
 
 class CardSuitTest {
 
-    fun `toString returns correct symbol`() {
+    /** Prüft, ob die einzelnen Enum-Werte die richtigen Symbole liefern*/
+    @Test
+    fun toStringReturnsCorrectSymbol() {
         assertEquals("♣", CardSuit.CLUBS.toString())
         assertEquals("♠", CardSuit.SPADES.toString())
         assertEquals("♥", CardSuit.HEARTS.toString())

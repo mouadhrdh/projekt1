@@ -6,7 +6,7 @@ import tools.aqua.bgw.util.Stack
 * @property faculties die teilnehmenden Fakultäten, in Spielreihenfolge
 * @property drawStack der Nachziehstapel
 */
-class FacultyGame(val faculties : MutableList<Faculty>, val drawStack : Stack<ResearchCard> = Stack()) {
+class FacultyGame(val faculties : List<Faculty>, val drawStack : Stack<ResearchCard> = Stack()) {
 
     /*Index der Fakultät, die gerade dran ist*/
     var facultyAtTurn : Int = 0
