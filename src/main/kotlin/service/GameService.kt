@@ -17,8 +17,12 @@ class GameService(private val rootService: RootService) : AbstractRefreshingServ
         for (i in sortierteSpieler.indices) { // Liste durchgehen und Ränge zuweisen
             val spieler = sortierteSpieler[i]
 
-            if (i>0 && spieler.researchPoints < sortierteSpieler[i-1].researchPoints) {
-                aktuellerRang = i+1
+            if (i>0) {
+                val vorigerSpieler = sortierteSpieler[i-1]
+
+                if (spieler.researchPoints<vorigerSpieler.researchPoints){ //wenn 2 Spieler den selben Rang haben, dann hat der nächste 1 //Rang höher
+                    aktuellerRang++
+                }
             }
 
             rangliste.add(Pair(aktuellerRang, spieler))
