@@ -105,5 +105,6 @@ class PlayerActionService(val rootService: RootService) : AbstractRefreshingServ
         faculty.actionPoints -= 2
         game.centralLiterature.remove(literatureCard)
         faculty.researchActivity.getValue(literatureCard.suit).push(literatureCard)
+        onAllRefreshables { refreshAfterAction() }
     }
 }

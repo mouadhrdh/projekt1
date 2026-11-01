@@ -189,4 +189,21 @@ class PlayerActionServiceTest {
         }
         assertEquals(2, faculty.actionPoints)
     }
+    /** Prüft, dass nach "Literatur nutzen" genau einmal refreshAfterAction aufgerufen wird. */
+    @Test
+    fun testUseLiteratureCallsRefresh() {
+        val rootService = RootService()
+        setupGame(rootService)
+        val cards = fillLiterature(rootService)
+        var refreshCount = 0
+        rootService.playerActionService.addRefreshable(object : Refreshable {
+            override fun refreshAfterAction() {
+                refreshCount++
+            }
+        })
+
+        rootService.playerActionService.useLiterature(cards[0])
+
+        assertEquals(1, refreshCount)
+    }
 }
