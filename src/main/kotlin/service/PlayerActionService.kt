@@ -78,4 +78,33 @@ class PlayerActionService(val rootService: RootService) : AbstractRefreshingServ
         faculty.actionPoints -= 1
         onAllRefreshables { refreshAfterAction() }
     }
+    /**
+     * Ticket #21: Literatur nutzen (User Story 8).
+     *
+     * Kostet 2 Aktionspunkte. Der Spieler nimmt eine beliebige Karte aus der zentralen
+     * Literatur und legt sie auf seinen passenden Stapel (Forschungsgebiet der Karte).
+     * Die übrigen Karten rücken lückenlos zusammen, die Reihenfolge bleibt erhalten.
+     *
+     * @param literatureCard Karte aus der zentralen Literatur
+     *
+     * @throws IllegalStateException wenn kein Spiel läuft oder Aktionspunkte fehlen
+     * @throws IllegalArgumentException wenn [literatureCard] nicht in der zentralen Literatur liegt
+     */
+    fun useLiterature(literatureCard: ResearchCard) {
+        val game = checkNotNull(rootService.currentGame) { "Es läuft kein Spiel." }
+        val faculty = game.faculties[game.facultyAtTurn]
+
+        // Die Aktion wird bei fehlenden Aktionspunkten verhindert.
+        check(faculty.actionPoints >= 2) { "Nicht genug Aktionspunkte." }
+        require(game.centralLiterature.any { it === literatureCard }) {
+            "Die Karte liegt nicht in der zentralen Literatur."
+        }
+
+        // 2 AP abziehen, Karte nehmen (die Liste rückt lückenlos zusammen)
+        // und auf den passenden Stapel legen.
+        faculty.actionPoints -= 2
+        game.centralLiterature.remove(literatureCard)
+        faculty.researchActivity.getValue(literatureCard.suit).push(literatureCard)
+        onAllRefreshables { refreshAfterAction() }
+    }
 }
