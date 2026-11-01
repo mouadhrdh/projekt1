@@ -919,11 +919,11 @@ class FacultyGameScene : BoardGameScene(
             rotation = angle
         }
 
-    /** Returns the original Figma fan center for a displayed hand position. */
+    /** Places each fan beside its marker, clear of the player name and table rim. */
     private fun hiddenHandCenter(seat: Int, index: Int, count: Int): Pair<Double, Double> {
         val step = index + (5.0 - count) / 2.0
         return when (seat) {
-            0 -> (811.0 - 3.25 * step) to (733.0 - 4.0 * step)
+            0 -> (508.0 - 3.25 * step) to (701.5 + 4.0 * step)
             1 -> (106.0 - 3.5 * step) to (412.0 + 4.0 * step)
             2 -> (516.0 - 3.25 * step) to (107.0 - 4.0 * step)
             else -> (1079.0 - 3.25 * step) to (433.0 - 4.0 * step)
@@ -931,10 +931,12 @@ class FacultyGameScene : BoardGameScene(
     }
 
     /**
+     * Points the bottom fan's narrow lower ends toward its player marker.
      * Keeps the left fan's backmost card leaning in the direction of the design.
      * Interpolation preserves centered layouts when the hand has fewer cards.
      */
     private fun hiddenHandAngle(seat: Int, position: Double): Double = when {
+        seat == 0 -> -fanAngle(position)
         seat != 1 -> fanAngle(position)
         position < 1.0 -> -105.0 + 45.0 * position
         else -> -75.0 + 15.0 * position
