@@ -23,11 +23,28 @@ class FacultyApplication : BoardGameApplication(
     /** Shared access to the application services. */
     val rootService = RootService()
 
-    /** Start menu for configuring the players. */
-    private val startMenuScene = NewGameScene()
+    /** Start menu whose [NewGameScene.onStartGame] is connected during team integration. */
+    val startMenuScene = NewGameScene()
+
+    /** Table receiving actual display snapshots and host action callbacks. */
+    val gameScene = FacultyGameScene()
+
+    /** Whether BGW has confirmed that the table is loaded in its frontend. */
+    private var tableVisible = false
+
+    /** Starts a requested presentation once the frontend confirms readiness. */
+    private var pendingGameStart: (() -> Unit)? = null
 
     init {
         loadInterFonts()
+
+        gameScene.onSceneShown = {
+            tableVisible = true
+            val start = pendingGameStart
+            pendingGameStart = null
+            start?.invoke()
+        }
+        gameScene.onSceneHidden = { tableVisible = false }
 
         background = CompoundVisual(
             ColorVisual(Color("#172C2A")),
@@ -35,6 +52,50 @@ class FacultyApplication : BoardGameApplication(
         )
 
         showMenuScene(startMenuScene)
+    }
+
+    /**
+     * Shows the current game data supplied by the integration layer.
+     *
+     * This method does not initialize a game or execute an action.
+     * Use it after a service refresh, including when an earlier deal must
+     * be interrupted by a newer snapshot.
+     *
+     * @param state Current, detached data for the active game.
+     */
+    fun showGameTable(state: GameTableState) {
+        pendingGameStart = null
+        gameScene.render(state)
+        showGameScene(gameScene)
+        hideMenuScene(0)
+    }
+
+    /**
+     * Shows the service's initialized game with a sequential visual deal.
+     *
+     * The host must create the actual game first, then map its state.
+     * Cards are only animated here; no game entities or AP are changed.
+     * The scene's load event is awaited when the table is first opened.
+     *
+     * @param state Actual display data after game initialization.
+     * @param dealingOrder Player indices in the service's dealing order.
+     * @param onFinished Called once the final table and first turn are visible.
+     * @throws IllegalArgumentException if order or active hand data is invalid.
+     */
+    fun showGameStart(
+        state: GameTableState,
+        dealingOrder: List<Int> = state.players.indices.toList(),
+        onFinished: () -> Unit = {}
+    ) {
+        val start = gameScene.prepareGameStart(state, dealingOrder, onFinished)
+        hideMenuScene(0)
+        if (tableVisible) {
+            pendingGameStart = null
+            start()
+        } else {
+            pendingGameStart = start
+            showGameScene(gameScene)
+        }
     }
 
     /**

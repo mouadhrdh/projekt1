@@ -49,6 +49,116 @@ class PlayerSetupStateTest {
         assertEquals(0, calls)
     }
 
+    /** Duplicate active names prevent both ways of starting a game. */
+    @Test
+    fun duplicateActiveNamesPreventStart() {
+        val state = configuredState()
+        var calls = 0
+
+        state.selectPlayerCount(2)
+        state.updateName(1, "A")
+        state.onStartGame = { _, _ -> calls++ }
+
+        assertFalse(state.canStart)
+        assertFalse(state.requestStart())
+        assertEquals(0, calls)
+    }
+
+    /** Surrounding whitespace cannot make duplicate names distinct. */
+    @Test
+    fun namesEqualAfterTrimmingPreventStart() {
+        val state = configuredState()
+        var calls = 0
+
+        state.selectPlayerCount(2)
+        state.updateName(0, " Ada ")
+        state.updateName(1, "\tAda  ")
+        state.onStartGame = { _, _ -> calls++ }
+
+        assertFalse(state.canStart)
+        assertFalse(state.requestStart())
+        assertEquals(0, calls)
+        assertEquals(listOf(" Ada ", "\tAda  ", "C", "D"), state.playerNames)
+    }
+
+    /** Correcting a duplicate restores starting with trimmed names. */
+    @Test
+    fun correctingDuplicateNameAllowsStart() {
+        val state = configuredState()
+        val received = mutableListOf<List<String>>()
+
+        state.selectPlayerCount(2)
+        state.updateName(0, " Ada ")
+        state.updateName(1, "Ada")
+        state.onStartGame = { names, _ -> received.add(names) }
+
+        assertFalse(state.canStart)
+        assertFalse(state.requestStart())
+        assertTrue(received.isEmpty())
+
+        state.updateName(1, " Linus ")
+
+        assertTrue(state.canStart)
+        assertTrue(state.requestStart())
+        assertEquals(listOf("Ada", "Linus"), received.single())
+        assertEquals(listOf(" Ada ", " Linus ", "C", "D"), state.playerNames)
+    }
+
+    /** Hidden duplicates are checked only when those slots become active. */
+    @Test
+    fun inactiveDuplicateNamesDoNotPreventStart() {
+        val state = configuredState()
+        val received = mutableListOf<List<String>>()
+
+        state.selectPlayerCount(2)
+        state.updateName(2, " A ")
+        state.updateName(3, " B ")
+        state.onStartGame = { names, _ -> received.add(names) }
+        val originalNames = state.playerNames
+
+        assertTrue(state.canStart)
+        assertTrue(state.requestStart())
+        assertEquals(listOf("A", "B"), received.single())
+
+        state.selectPlayerCount(4)
+
+        assertFalse(state.canStart)
+        assertFalse(state.requestStart())
+        assertEquals(1, received.size)
+
+        state.selectPlayerCount(2)
+
+        assertTrue(state.canStart)
+        assertTrue(state.requestStart())
+        assertEquals(2, received.size)
+        assertEquals(originalNames, state.playerNames)
+    }
+
+    /** Duplicate feedback ignores blanks and hidden slots and clears after correction. */
+    @Test
+    fun duplicateFeedbackOnlyConsidersEnteredActiveNames() {
+        val state = PlayerSetupState()
+
+        assertFalse(state.hasDuplicateActiveNames)
+
+        state.updateName(0, "Ada")
+        state.updateName(1, " \t ")
+        assertFalse(state.hasDuplicateActiveNames)
+
+        state.updateName(1, "\tAda  ")
+        assertTrue(state.hasDuplicateActiveNames)
+
+        state.updateName(1, "Linus")
+        assertFalse(state.hasDuplicateActiveNames)
+
+        state.selectPlayerCount(2)
+        state.updateName(2, " Ada ")
+        assertFalse(state.hasDuplicateActiveNames)
+
+        state.selectPlayerCount(3)
+        assertTrue(state.hasDuplicateActiveNames)
+    }
+
     /** A valid form still requires a connected start callback. */
     @Test
     fun startRequiresCallback() {
