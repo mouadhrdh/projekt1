@@ -3,15 +3,19 @@ package entity
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Assertions.assertFalse
 
 class ResearchCardTest {
 
-    /** Prüft, ob 2 getrennt erzeugte Karten mit gleichem wert und gleicher Farbe gleich sind */
+    /** Prüft, dass zwei separat erzeugte Karten mit demselben Wert und derselben Farbe
+     * nicht als gleich gelten.
+     */
     @Test
-    fun cardsWithSameValueAndSuitAreEqual() {
+    fun cardsWithSameValueAndSuitAreNotEqual() {
         val a = ResearchCard(CardValue.ACE, CardSuit.SPADES)
         val b = ResearchCard(CardValue.ACE, CardSuit.SPADES)
-        assertEquals(a, b)
+        assertNotEquals(a, b)
     }
 
     /** Prüft, ob 2 Karten mit der gleichen Farbe und anderen Werten verschieden sind*/
@@ -36,5 +40,23 @@ class ResearchCardTest {
         val card = ResearchCard(CardValue.KING, CardSuit.CLUBS)
         assertEquals(CardValue.KING, card.value)
         assertEquals(CardSuit.CLUBS, card.suit)
+    }
+
+    /** Tetstet, dass beim Entfernen einer ausgewählten Karte genau diese Karteninstanz
+     * aus der Hand entfernt wird, auch wenn eine andere Karte denselben Wert
+     * und dieselbe Farbe besitzt
+     */
+    @Test
+    fun testRemoveSelectedCard() {
+        val card1 = ResearchCard(CardValue.ACE, CardSuit.HEARTS)
+        val card2 = ResearchCard(CardValue.ACE, CardSuit.HEARTS)
+
+        val handCards = mutableListOf(card1, card2)
+
+        handCards.remove(card2)
+
+        assertEquals(1, handCards.size)
+        assertSame(card1, handCards[0])
+        assertFalse(handCards.contains(card2))
     }
 }

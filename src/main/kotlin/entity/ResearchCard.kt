@@ -5,4 +5,4 @@ package entity
  *
  * @property suit Teilgebiet (Kartenfarbe)
  */
-data class ResearchCard(val value : CardValue, val suit: CardSuit){}
+class ResearchCard(val value : CardValue, val suit: CardSuit){}
