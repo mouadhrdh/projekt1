@@ -123,6 +123,7 @@ class FacultyGameScene : BoardGameScene(
         drawDrawAndDiscardPiles(state)
         drawHand(state)
         drawActions()
+        drawDrawnChoices(state)
         addComponents(instructionLabel)
 
         if (state.canEndTurn) {
@@ -314,6 +315,24 @@ class FacultyGameScene : BoardGameScene(
         val firstX = 596.0 - occupiedWidth / 2.0
         state.handCards.forEachIndexed { index, card ->
             addTargetCard(firstX + index * 74, 791.0, card, GameTarget.Hand(index))
+        }
+    }
+    /** Shows the two drawn cards of "Strategie anpassen" (storyboard A04). */
+    private fun drawDrawnChoices(state: GameTableState) {
+        val choices = state.drawnChoices
+        if (choices.isEmpty()) return
+
+        addBorderedBox(341, 235, 500, 220, "#12352B", "#7AC7B0", 12)
+        addComponents(
+            text(
+                341, 250, 500, 34, "Eine Karte zum Behalten anklicken",
+                tableFont(18, weight = Font.FontWeight.BOLD)
+            ).apply { alignment = Alignment.CENTER }
+        )
+        val occupiedWidth = choices.size * 64 + (choices.size - 1) * 30
+        val firstX = 591.0 - occupiedWidth / 2.0
+        choices.forEachIndexed { index, card ->
+            addTargetCard(firstX + index * 94, 335.0, card, GameTarget.Drawn(index))
         }
     }
 
