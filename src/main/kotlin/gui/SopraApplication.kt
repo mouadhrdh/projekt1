@@ -32,13 +32,21 @@ class SopraApplication : BoardGameApplication("SoPra Game"), Refreshable {
      * Initializes the application by displaying the [HelloScene].
      */
     init {
+        rootService.addRefreshables(this)
         this.showGameScene(helloScene)
+
+
+
+
     }
 
 
     override fun refreshAfterGameEnd(rangliste: List<Pair<Int, Faculty>>) {
         gameoverScene.showWinners(rangliste)
-        showMenuScene(gameoverScene)
+        this.showMenuScene(gameoverScene)
     }
+
+
+
 }
 
