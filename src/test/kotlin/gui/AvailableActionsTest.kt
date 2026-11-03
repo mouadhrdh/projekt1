@@ -40,4 +40,13 @@ class AvailableActionsTest {
     fun testUseLiteratureNotAvailableWithEmptyLiterature() {
         assertEquals(emptySet<GameAction>(), availableActions(setupGame(2, 0)))
     }
+
+    /** Mit 1 Aktionspunkt, Handkarte und Nachziehstapel ist "Strategie anpassen" erlaubt. */
+    @Test
+    fun testAdjustStrategyAvailable() {
+        val game = setupGame(1, 0)
+        game.faculties[game.facultyAtTurn].handCards.add(ResearchCard(CardValue.ACE, CardSuit.SPADES))
+        game.drawStack.push(ResearchCard(CardValue.ACE, CardSuit.HEARTS))
+        assertEquals(setOf(GameAction.ADJUST_STRATEGY), availableActions(game))
+    }
 }

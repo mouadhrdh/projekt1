@@ -18,6 +18,7 @@ object GameTableStateMapper {
      * @param availableActions Availability supplied by the host.
      * @param canEndTurn Whether the host currently permits ending the turn.
      * @param lastRound Final-round status supplied by the host.
+     * @param drawnChoices Cards offered by "Strategie anpassen", if any.
      * @return Detached display data for the existing game.
      * @throws IllegalArgumentException if the active index or display values
      * are outside the ranges required by GameTableState.
@@ -26,7 +27,8 @@ object GameTableStateMapper {
         game: FacultyGame,
         availableActions: Set<GameAction> = emptySet(),
         canEndTurn: Boolean = false,
-        lastRound: Boolean = false
+        lastRound: Boolean = false,
+        drawnChoices: List<ResearchCard> = emptyList()
     ): GameTableState {
         val faculties = game.faculties.toList()
         val activeIndex = game.facultyAtTurn
@@ -61,7 +63,8 @@ object GameTableStateMapper {
             actionPoints = active.actionPoints,
             lastRound = lastRound,
             availableActions = availableActions,
-            canEndTurn = canEndTurn
+            canEndTurn = canEndTurn,
+            drawnChoices = drawnChoices.map { it.toFaceState() }
         )
     }
 

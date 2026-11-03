@@ -1,5 +1,7 @@
 package gui
 
+import entity.FacultyGame
+import entity.ResearchCard
 import service.Refreshable
 import service.RootService
 
@@ -7,7 +9,8 @@ import service.RootService
  * Verbindet die Spielansicht [FacultyGameScene] mit den Services.
  *
  * Klicks auf Karten werden an den [RootService] weitergegeben, und nach
- * jeder Aktion wird der Spieltisch neu gezeichnet.
+ * jeder Aktion wird der Spieltisch neu gezeichnet. Unterstützt werden
+ * "Literatur nutzen" und "Strategie anpassen".
  *
  * @property rootService Zugriff auf die Services und das laufende Spiel.
  * @property scene Die Spielansicht, die gesteuert wird.
@@ -17,22 +20,60 @@ class GameSceneController(
     private val scene: FacultyGameScene
 ) : Refreshable {
 
+    /** Karten, die "Strategie anpassen" gerade zur Auswahl anbietet. */
+    private var drawnChoices: List<ResearchCard> = emptyList()
+
     init {
         scene.onTargetSelected = { action, target -> handleTarget(action, target) }
         rootService.addRefreshable(this)
     }
 
-    /** Führt die gewählte Aktion aus (aktuell nur "Literatur nutzen"). */
+    /** Führt die gewählte Aktion aus. */
     private fun handleTarget(action: GameAction, target: GameTarget) {
         val game = checkNotNull(rootService.currentGame) { "Es läuft kein Spiel." }
-        if (action == GameAction.USE_LITERATURE && target is GameTarget.Literature) {
-            rootService.playerActionService.useLiterature(game.centralLiterature[target.index])
+        when {
+            action == GameAction.USE_LITERATURE && target is GameTarget.Literature ->
+                rootService.playerActionService.useLiterature(
+                    game.centralLiterature[target.index]
+                )
+
+            action == GameAction.ADJUST_STRATEGY && target is GameTarget.Hand ->
+                startStrategy(game, target.index)
+
+            action == GameAction.ADJUST_STRATEGY && target is GameTarget.Drawn ->
+                finishStrategy(target.index)
         }
+    }
+
+    /** Wirft die gewählte Handkarte ab und zeigt die gezogenen Karten an. */
+    private fun startStrategy(game: FacultyGame, handIndex: Int) {
+        val card = game.faculties[game.facultyAtTurn].handCards[handIndex]
+        drawnChoices = rootService.playerActionService.startAdjustStrategy(card)
+        // Der Service aktualisiert die GUI schon beim Start, aber vor dieser Zuweisung.
+        render()
+    }
+
+    /** Behält die gewählte gezogene Karte und beendet die Aktion. */
+    private fun finishStrategy(choiceIndex: Int) {
+        val keepCard = drawnChoices[choiceIndex]
+        drawnChoices = emptyList()
+        rootService.playerActionService.finishAdjustStrategy(keepCard)
     }
 
     /** Zeichnet den Spieltisch nach einer Aktion neu. */
     override fun refreshAfterAction() {
+        render()
+    }
+
+    /** Zeichnet den aktuellen Spielzustand inklusive gezogener Karten. */
+    private fun render() {
         val game = checkNotNull(rootService.currentGame) { "Es läuft kein Spiel." }
-        scene.render(GameTableStateMapper.from(game, availableActions(game)))
+        scene.render(
+            GameTableStateMapper.from(
+                game,
+                availableActions(game),
+                drawnChoices = drawnChoices
+            )
+        )
     }
 }

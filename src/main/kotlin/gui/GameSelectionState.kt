@@ -20,6 +20,13 @@ sealed interface GameTarget {
     data class Literature(val index: Int) : GameTarget
 
     /**
+     * Identifies one card offered after discarding in "Strategie anpassen".
+     *
+     * @property index Zero-based position in the offered cards.
+     */
+    data class Drawn(val index: Int) : GameTarget
+
+    /**
      * Identifies a player's research pile.
      *
      * @property playerIndex Zero-based position in the stable player order.
@@ -86,33 +93,46 @@ class GameSelectionState {
      * @return Whether the target has a valid displayed position and action route.
      */
     fun selectTarget(target: GameTarget, state: GameTableState): Boolean {
+        val choosing = state.drawnChoices.isNotEmpty()
         val accepted = when (target) {
             is GameTarget.Hand ->
-                target.index in state.handCards.indices &&
+                !choosing &&
+                        target.index in state.handCards.indices &&
                         (selectedAction == GameAction.ADVANCE_RESEARCH ||
                                 selectedAction == GameAction.ADJUST_STRATEGY)
 
             is GameTarget.Literature ->
-                target.index in state.literature.indices &&
+                !choosing &&
+                        target.index in state.literature.indices &&
                         selectedAction == GameAction.USE_LITERATURE
 
+            is GameTarget.Drawn ->
+                target.index in state.drawnChoices.indices
+
             is GameTarget.Research ->
-                target.playerIndex in state.players.indices &&
-                        when (selectedAction) {
-                            GameAction.PUBLISH_RESEARCH ->
-                                target.playerIndex == state.currentPlayerIndex
-
-                            GameAction.STOP_COMPETITION ->
-                                target.playerIndex != state.currentPlayerIndex
-
-                            else -> false
-                        }
+                !choosing && acceptsResearch(target, state)
         }
 
         if (!accepted) return false
+        if (target is GameTarget.Drawn) selectedAction = GameAction.ADJUST_STRATEGY
         selectedTarget = target
         return true
     }
+    /** Prüft, ob der Forschungsstapel zur gewählten Aktion passt. */
+    private fun acceptsResearch(
+        target: GameTarget.Research,
+        state: GameTableState
+    ): Boolean =
+        target.playerIndex in state.players.indices &&
+                when (selectedAction) {
+                    GameAction.PUBLISH_RESEARCH ->
+                        target.playerIndex == state.currentPlayerIndex
+
+                    GameAction.STOP_COMPETITION ->
+                        target.playerIndex != state.currentPlayerIndex
+
+                    else -> false
+                }
 
     /** Clears selections after a game refresh or player handover. */
     fun reset() {
