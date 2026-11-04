@@ -10,4 +10,11 @@ package service
  *
  * @see AbstractRefreshingService
  */
-interface Refreshable
+interface Refreshable {
+
+    /**
+     * Wird nach einer Spielaktion eines Spielers aufgerufen (z. B. Strategie anpassen),
+     * damit die GUI den neuen Spielstand anzeigen kann.
+     */
+    fun refreshAfterAction() = Unit
+}
