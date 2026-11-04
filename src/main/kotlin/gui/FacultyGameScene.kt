@@ -1,0 +1,959 @@
+package gui
+
+import entity.CardSuit
+import kotlin.math.hypot
+import kotlin.math.roundToInt
+import tools.aqua.bgw.animation.Animation
+import tools.aqua.bgw.animation.DelayAnimation
+import tools.aqua.bgw.animation.MovementAnimation
+import tools.aqua.bgw.animation.SequentialAnimation
+import tools.aqua.bgw.components.ComponentView
+import tools.aqua.bgw.components.layoutviews.Pane
+import tools.aqua.bgw.components.uicomponents.Button
+import tools.aqua.bgw.components.uicomponents.Label
+import tools.aqua.bgw.core.Alignment
+import tools.aqua.bgw.core.BoardGameScene
+import tools.aqua.bgw.core.Color
+import tools.aqua.bgw.style.BorderRadius
+import tools.aqua.bgw.style.Cursor
+import tools.aqua.bgw.util.Font
+import tools.aqua.bgw.visual.ColorVisual
+import tools.aqua.bgw.visual.ImageVisual
+
+/**
+ * Displays S02, including public player piles and the active player's hand.
+ *
+ * [render] receives detached display data. This scene never moves game cards,
+ * deducts AP, shuffles players or advances a turn.
+ */
+class FacultyGameScene : BoardGameScene(
+    width = 1440,
+    height = 900,
+    background = ColorVisual(Color("#172C2A"))
+) {
+    /** Latest display data supplied by the host. */
+    private var tableState: GameTableState? = null
+
+    /** Selections that belong to the interface only. */
+    private val selection = GameSelectionState()
+
+    /** Last clicked action, including immediate actions without a target mode. */
+    private var highlightedAction: GameAction? = null
+
+    /** Prevents another submission until the host provides fresh display data. */
+    private var waitingForRefresh = false
+
+    /** Whether the supplied initial deal is being presented. */
+    private var isStartingGame = false
+
+    /** Whether this scene has actually submitted a running deal animation. */
+    private var dealAnimationRunning = false
+
+    /** Invalidates callbacks belonging to an interrupted presentation. */
+    private var presentationVersion = 0
+
+    /** Fully prepared native timeline; every target is mounted before playback. */
+    internal var preparedStartAnimation: SequentialAnimation? = null
+        private set
+
+    /** Collects a complete frame before attaching it in one root-list update. */
+    private var stagedFrame: MutableList<ComponentView>? = null
+
+    /**
+     * Unanimated first root, isolating all animated DOM nodes from static UI.
+     * Its fixed role prevents BGW's unkeyed rendering from reusing a moving
+     * card node as an action border when the table is refreshed.
+     */
+    private var animationLayer: Pane<ComponentView>? = null
+
+    /** Card views paired with the target they represent. */
+    private val targetCards = mutableListOf<Pair<GameTarget, GameCardView>>()
+
+    /** Research buttons paired with their targets. */
+    private val researchButtons = mutableListOf<Pair<GameTarget.Research, Button>>()
+
+    /** Last painted research highlights, preventing redundant full-scene updates. */
+    private val researchHighlights = mutableMapOf<GameTarget.Research, Boolean>()
+
+    /** Widgets used to update the action-button colors. */
+    private val actionWidgets = mutableMapOf<GameAction, ActionWidgets>()
+
+    /** Buttons opening read-only publication views. */
+    private val publicationButtons = mutableListOf<Button>()
+
+    /** Optional turn-completion button belonging to the latest render. */
+    private var nextButton: Button? = null
+
+    /** Last painted turn-button availability. */
+    private var nextButtonDisabled: Boolean? = null
+
+    /** Contextual instructions shown after choosing an action. */
+    private val instructionLabel = Label(
+        posX = 870, posY = 775, width = 285, height = 58,
+        font = tableFont(14, "#C8DFD0"),
+        isWrapText = true
+    )
+
+    /**
+     * Executes the immediate "Neue Ideen gewinnen" request.
+     *
+     * The host must call [render] after handling the request.
+     * When null, the corresponding action stays disabled.
+     */
+    var onGainIdea: (() -> Unit)? = null
+        set(value) {
+            field = value
+            refreshSelectionStyles()
+        }
+
+    /**
+     * Receives an action and the hand, literature or research target selected.
+     *
+     * Target indices refer to the latest [GameTableState]. The host performs
+     * rule checks and updates the game, then calls [render].
+     */
+    var onTargetSelected: ((GameAction, GameTarget) -> Unit)? = null
+        set(value) {
+            field = value
+            refreshSelectionStyles()
+        }
+
+    /**
+     * Handles "Weiter" when [GameTableState.canEndTurn] permits it.
+     *
+     * The host controls the actual turn change and hot-seat handover.
+     */
+    var onEndTurn: (() -> Unit)? = null
+        set(value) {
+            field = value
+            refreshSelectionStyles()
+        }
+
+    /**
+     * Opens the selected player's read-only publication view.
+     *
+     * The arguments contain a stable player index and a copied card list.
+     * Viewing publications must not consume AP or advance the turn.
+     */
+    var onPublicationsRequested: ((Int, List<CardFaceState>) -> Unit)? = null
+        set(value) {
+            field = value
+            refreshSelectionStyles()
+        }
+
+    /**
+     * Displays a fresh snapshot and clears the previous input selection.
+     *
+     * Player seats depend on participant count, never on whose turn it is.
+     * A new host snapshot interrupts any unfinished initial-deal presentation.
+     *
+     * @param state Valid display data supplied by the host.
+     */
+    fun render(state: GameTableState) {
+        cancelGameStart()
+        renderFrame(state)
+    }
+
+    /**
+     * Presents an already initialized game's cards one at a time.
+     *
+     * Call this after the scene has been shown, for example in [onSceneShown].
+     * The host creates the game and supplies its actual display snapshot.
+     * This method only animates copied display data: it never shuffles,
+     * distributes entity cards, changes AP or starts a service-layer turn.
+     * All inputs and private hand faces stay unavailable until completion.
+     *
+     * @param state Actual display state after the service initialized the game.
+     * @param dealingOrder Player indices in the service's dealing order.
+     * @param onFinished Called once when the final snapshot is displayed.
+     * It is not called when [render] interrupts the animation.
+     * @throws IllegalArgumentException if the order is not a permutation of
+     * the player indices or the active player's hand count is inconsistent.
+     */
+    fun animateGameStart(
+        state: GameTableState,
+        dealingOrder: List<Int> = state.players.indices.toList(),
+        onFinished: () -> Unit = {}
+    ) {
+        prepareGameStart(state, dealingOrder, onFinished).invoke()
+    }
+
+    /**
+     * Clears any old hand faces before a startup table becomes visible.
+     *
+     * The returned one-shot callback starts movement after [onSceneShown].
+     * This separates privacy-safe preparation from frontend readiness.
+     * A subsequent [render] or preparation invalidates that callback.
+     *
+     * @param state Actual state of an initialized game.
+     * @param dealingOrder Stable player indices in the supplied dealing order.
+     * @param onFinished Invoked once after the requested presentation completes.
+     * @return A callback to invoke when the prepared scene is ready.
+     * @throws IllegalArgumentException if order or active hand data is invalid.
+     */
+    fun prepareGameStart(
+        state: GameTableState,
+        dealingOrder: List<Int> = state.players.indices.toList(),
+        onFinished: () -> Unit = {}
+    ): () -> Unit {
+        val presentation = GameStartPresentation(state, dealingOrder)
+        cancelGameStart()
+        val version = presentationVersion
+        isStartingGame = presentation.steps.isNotEmpty()
+        var completed = false
+        val complete: () -> Unit = {
+            if (!completed && version == presentationVersion) {
+                completed = true
+                dealAnimationRunning = false
+                isStartingGame = false
+                preparedStartAnimation = null
+                renderFrame(presentation.finalState)
+                onFinished()
+            }
+        }
+        var prepared: SequentialAnimation? = null
+        renderFrame(presentation.initialState) {
+            if (presentation.steps.isNotEmpty()) {
+                prepared = prepareDealTimeline(presentation, version, complete)
+            }
+        }
+        val timeline = prepared
+        preparedStartAnimation = timeline
+        var started = false
+        return fun() {
+            if (started || version != presentationVersion) return
+            started = true
+            if (timeline == null) {
+                complete()
+            } else {
+                // A target-free frontend round trip also protects an already
+                // visible scene whose prepared components have just changed.
+                val ready = DelayAnimation(120).apply {
+                    this.onFinished = {
+                        if (version == presentationVersion && !playAnimation(timeline)) {
+                            complete()
+                        }
+                    }
+                }
+                dealAnimationRunning = true
+                if (!playAnimation(ready)) complete()
+            }
+        }
+    }
+
+    /**
+     * Displays a rejected action and enables another selection.
+     *
+     * Use this when a service rejects a request without changing the game.
+     * If game data changed, supply the resulting snapshot through [render].
+     *
+     * @param message Player-facing explanation provided by the host.
+     */
+    fun showActionError(message: String) {
+        if (isStartingGame) return
+        waitingForRefresh = false
+        selection.reset()
+        highlightedAction = null
+        instructionLabel.text = message
+        refreshSelectionStyles()
+    }
+
+    /** Builds a frame off-screen and commits its complete root list once. */
+    private fun renderFrame(state: GameTableState, beforeCommit: () -> Unit = {}) {
+        tableState = state
+        selection.reset()
+        highlightedAction = null
+        waitingForRefresh = false
+        targetCards.clear()
+        researchButtons.clear()
+        researchHighlights.clear()
+        actionWidgets.clear()
+        publicationButtons.clear()
+        nextButton = null
+        nextButtonDisabled = null
+        instructionLabel.text = ""
+        val components = mutableListOf<ComponentView>()
+        stagedFrame = components
+        try {
+            val layer = Pane<ComponentView>(
+                posX = 0, posY = 0, width = 1440, height = 900,
+                visual = ColorVisual.TRANSPARENT
+            ).apply {
+                zIndex = 1000
+                isDisabled = true
+            }
+            animationLayer = layer
+            addFrameComponents(layer)
+            drawTable()
+            drawHeader(state)
+            drawPlayers(state)
+            drawLiterature(state)
+            drawDrawAndDiscardPiles(state)
+            drawHand(state)
+            if (isStartingGame) {
+                drawPreparedActions()
+            } else {
+                drawActions()
+            }
+            addFrameComponents(instructionLabel)
+            if (state.canEndTurn && !isStartingGame) {
+                val next = Button(
+                    posX = 937, posY = 833, width = 185, height = 45,
+                    text = "Weiter",
+                    font = tableFont(18, "#12352B", Font.FontWeight.SEMI_BOLD),
+                    visual = fill("#FFC83D", 8, true)
+                )
+                next.isDisabled = onEndTurn == null
+                next.onMouseClicked = { submit(onEndTurn) }
+                nextButton = next
+                addFrameComponents(next)
+            }
+            beforeCommit()
+            refreshSelectionStyles()
+        } finally {
+            stagedFrame = null
+        }
+        clearComponents()
+        addComponents(components)
+    }
+
+    /** Adds to the pending frame instead of remapping the live scene after each widget. */
+    private fun addFrameComponents(vararg components: ComponentView) {
+        val pending = checkNotNull(stagedFrame) { "Components must be drawn inside a frame." }
+        pending.addAll(components)
+    }
+
+    /** Cancels stale startup callbacks when a newer host snapshot arrives. */
+    private fun cancelGameStart() {
+        presentationVersion++
+        val wasPlaying = dealAnimationRunning
+        dealAnimationRunning = false
+        isStartingGame = false
+        preparedStartAnimation = null
+        if (wasPlaying) stopAllAnimations()
+    }
+
+    /**
+     * Prepares one client-side timeline with stable targets for the whole deal.
+     *
+     * Each card has one movement at its final size and angle. Future cards wait
+     * underneath the deck cover, avoiding fade, scale and rotation updates.
+     * Arrivals hand off to stable targets during a short client-side pause.
+     * The action panel stays visible without interactive controls during the deal.
+     */
+    private fun prepareDealTimeline(
+        presentation: GameStartPresentation,
+        version: Int,
+        onFinished: () -> Unit
+    ): SequentialAnimation {
+        val animations = mutableListOf<Animation>()
+        val layer = requireNotNull(animationLayer)
+        presentation.steps.forEach { step ->
+            val destination = dealDestination(step, presentation.finalState)
+            val settled: ComponentView
+            val mover = if (step.playerIndex != null) {
+                val count = presentation.finalState.players[step.playerIndex].handCount
+                val seat = stableSeats(presentation.finalState.players.size)[step.playerIndex]
+                val position = step.cardIndex + (5.0 - count) / 2.0
+                val angle = hiddenHandAngle(seat, position)
+                val center = hiddenHandCenter(seat, step.cardIndex, count)
+                settled = hiddenHandBack(center.first, center.second, angle).apply {
+                    isVisible = false
+                }
+                hiddenHandBack(690.0, 507.0, angle)
+            } else {
+                val index = requireNotNull(step.literatureIndex)
+                settled = GameCardView(
+                    378.0 + index * 77, 293.0, presentation.finalState.literature[index]
+                ).apply {
+                    opacity = 0.0
+                    isDisabled = true
+                }
+                literatureMover(658.0, 459.0, presentation.finalState.literature[index])
+            }
+            layer.add(mover)
+            layer.add(settled)
+            val duration = (hypot(
+                destination.first - mover.posX, destination.second - mover.posY
+            ) / 1.05).roundToInt().coerceIn(370, 550)
+            val movement = MovementAnimation(
+                componentView = mover,
+                fromX = mover.posX, fromY = mover.posY,
+                toX = destination.first, toY = destination.second,
+                duration = duration, persist = false
+            )
+            movement.onFinished = {
+                if (version == presentationVersion && isStartingGame) {
+                    mover.isVisible = false
+                    if (settled is GameCardView) settled.opacity = 1.0 else settled.isVisible = true
+                    tableState = step.state
+                }
+            }
+            animations += movement
+            animations += DelayAnimation(350)
+        }
+        return SequentialAnimation(animations).apply {
+            this.onFinished = { onFinished() }
+        }
+    }
+
+    /** Uses final fan positions so previously dealt cards never jump between rounds. */
+    private fun dealDestination(step: GameStartStep, finalState: GameTableState): Pair<Double, Double> {
+        val literatureIndex = step.literatureIndex
+        if (literatureIndex != null) return (378.0 + literatureIndex * 77) to 293.0
+        val playerIndex = requireNotNull(step.playerIndex)
+        val seat = stableSeats(finalState.players.size)[playerIndex]
+        val count = finalState.players[playerIndex].handCount
+        val center = hiddenHandCenter(seat, step.cardIndex, count)
+        return (center.first - 15.0) to (center.second - 22.5)
+    }
+
+    /** Uses cached face artwork matching the final card without adding child components. */
+    private fun literatureMover(x: Double, y: Double, card: CardFaceState): Label {
+        return Label(
+            posX = x, posY = y, width = 64, height = 96, text = "",
+            visual = ImageVisual(
+                "images/card-faces/${card.suit.name.lowercase()}-${card.value.name.lowercase()}.svg"
+            )
+        ).apply { isDisabled = true }
+    }
+
+    /**
+     * Shows the disabled action panel as cached artwork during preparation.
+     * Transparent native text keeps the same captions available to text readers.
+     */
+    private fun drawPreparedActions() {
+        addFrameComponents(Label(
+            posX = 1220, posY = 119, width = 192, height = 716,
+            text = "Spielaktionen\n" + GameAction.entries.joinToString("\n") {
+                "${it.caption}: ${it.cost} AP"
+            },
+            font = Font(size = 14, color = Color(0, 0, 0, 0), family = "Inter"),
+            isWrapText = true,
+            visual = ImageVisual("images/preparation-actions.svg")
+        ).apply { isDisabled = true })
+    }
+
+    /** Draws concentric ellipses without the cropping caused by image-cover scaling. */
+    private fun drawTable() {
+        addFrameComponents(
+            Label(
+                posX = 53.34, posY = 66.0, width = 1076.0, height = 691.59,
+                text = "", visual = ColorVisual(Color("#9B7B4F")).apply {
+                    style.borderRadius = BorderRadius.FULL
+                }
+            ).apply { isDisabled = true },
+            Label(
+                posX = 64.84, posY = 78.14, width = 1053.0, height = 667.31,
+                text = "", visual = ColorVisual(Color("#118558")).apply {
+                    style.borderRadius = BorderRadius.FULL
+                }
+            ).apply { isDisabled = true },
+            Label(
+                posX = 1200, posY = 104, width = 232, height = 764,
+                text = "", visual = fill("#223B38", 20)
+            )
+        )
+    }
+
+    /** Shows the game title, active player, AP and optional final-round status. */
+    private fun drawHeader(state: GameTableState) {
+        addFrameComponents(
+            Label(
+                posX = 8, posY = 16, width = 650, height = 36,
+                text = "Exzellente Informatik-Forschung",
+                font = tableFont(28, weight = Font.FontWeight.BOLD),
+                alignment = Alignment.CENTER_LEFT
+            ),
+            text(
+                790, 23, 355, 32,
+                if (isStartingGame) "Karten werden verteilt …" else
+                    "Am Zug: " + state.players[state.currentPlayerIndex].name,
+                tableFont(20, "#FFC83D", Font.FontWeight.BOLD)
+            ),
+            text(
+                1200, 23, 232, 35,
+                if (isStartingGame) "Spiel wird vorbereitet" else
+                    "Aktionspunkte: " + state.actionPoints + " / 2",
+                tableFont(20, weight = Font.FontWeight.BOLD)
+            ),
+            text(
+                1200, 63, 232, 26,
+                if (state.lastRound) "Schlussrunde" else "",
+                tableFont(16, "#FFC83D", Font.FontWeight.SEMI_BOLD)
+            )
+        )
+    }
+
+    /** Displays player identities, public piles and opponents' card backs. */
+    private fun drawPlayers(state: GameTableState) {
+        val seats = stableSeats(state.players.size)
+        state.players.forEachIndexed { playerIndex, player ->
+            val seat = seats[playerIndex]
+            val active = !isStartingGame && playerIndex == state.currentPlayerIndex
+            val circle = when (seat) {
+                0 -> 538 to 708
+                1 -> 21 to 343
+                2 -> 538 to 47
+                else -> 1084 to 343
+            }
+            addFrameComponents(
+                image(
+                    circle.first.toDouble(), circle.second.toDouble(), 64.0, 64.0,
+                    if (active) "player-active.png" else "player-inactive.png"
+                )
+            )
+
+            val besideCircle = seat == 0 || seat == 2
+            val nameWidth = if (besideCircle) 145 else 106
+            val nameHeight = if (besideCircle) 40 else 36
+            val nameX = if (besideCircle) circle.first + 76 else circle.first + 32 - nameWidth / 2
+            val nameY = if (besideCircle) circle.second + (64 - nameHeight) / 2 else
+                circle.second - nameHeight - 12
+            addFrameComponents(
+                text(
+                    nameX, nameY, nameWidth, nameHeight,
+                    player.name,
+                    tableFont(24, if (active) "#FFC83D" else "#F8FFF9", Font.FontWeight.BOLD)
+                ).apply {
+                    alignment = if (besideCircle) Alignment.CENTER_LEFT else Alignment.CENTER
+                    isWrapText = false
+                }
+            )
+
+            if (!isStartingGame) {
+                SUITS.forEachIndexed { suitIndex, suit ->
+                    val position = pilePosition(seat, suitIndex, false)
+                    val cards = player.research[suit].orEmpty()
+                    val target = GameTarget.Research(playerIndex, suit)
+                    val button = pile(
+                        position.first, position.second,
+                        suitCaption(suit), cards
+                    ) { chooseTarget(target) }
+                    researchButtons += target to button
+                }
+                val publicationPosition = pilePosition(seat, 0, true)
+                val publication = pile(
+                    publicationPosition.first, publicationPosition.second,
+                    "Publ.", player.publications, publication = true
+                ) {
+                    onPublicationsRequested?.invoke(
+                        playerIndex, player.publications.toList()
+                    )
+                }
+                publicationButtons += publication
+            }
+
+            if (!active) {
+                drawHiddenHand(seat, player.handCount)
+            }
+        }
+    }
+
+    /** Draws the shared literature from oldest on the left to newest on the right. */
+    private fun drawLiterature(state: GameTableState) {
+        addFrameComponents(
+            text(378, 258, 127, 28, "Literatur",
+                tableFont(16, weight = Font.FontWeight.BOLD)).apply {
+                alignment = Alignment.CENTER_LEFT
+            },
+            text(
+                378, 397, 280, 25, "Älteste links · Neueste rechts",
+                tableFont(12, "#F8FFF9", Font.FontWeight.BOLD)
+            ).apply { alignment = Alignment.CENTER_LEFT }
+        )
+        state.literature.forEachIndexed { index, card ->
+            addTargetCard(378.0 + index * 77, 293.0, card, GameTarget.Literature(index))
+        }
+    }
+
+    /** Displays deck counts, card backs and the visible discard card. */
+    private fun drawDrawAndDiscardPiles(state: GameTableState) {
+        addFrameComponents(
+            text(627, 425, 120, 27, "Nachziehstapel", tableFont(12)),
+            text(746, 425, 118, 27, "Ablagestapel", tableFont(12))
+        )
+        addBorderedBox(635, 447, 104, 116, "#22463B", "#7AC7B0", 12)
+        addBorderedBox(751, 447, 104, 116, "#22463B", "#7AC7B0", 12)
+
+        if (state.drawCount > 0) {
+            if (state.drawCount > 1) {
+                addBorderedBox(651, 459, 64, 96, "#155E75", "#F7F1E3", 8)
+            }
+            if (state.drawCount > 2) {
+                addBorderedBox(654, 459, 64, 96, "#1D83A6", "#F7F1E3", 8)
+            }
+            addFrameComponents(image(657.0, 455.0, 69.0, 100.0, "card-back.png").apply {
+                if (isStartingGame) zIndex = 2000
+            })
+        }
+        val counter = text(
+            635, 563, 112, 20,
+            if (isStartingGame) "wird verteilt" else state.drawCount.toString() + " Karten",
+            tableFont(12, "#C8DFD0")
+        )
+        addFrameComponents(counter)
+
+        val discard = state.discardTop
+        if (discard == null) {
+            addFrameComponents(text(751, 480, 104, 55, "0 Karten", tableFont(12)))
+        } else {
+            addFrameComponents(GameCardView(771, 459, discard))
+            addFrameComponents(
+                text(751, 563, 112, 20, state.discardCount.toString() + " Karten",
+                    tableFont(12, "#C8DFD0"))
+            )
+        }
+    }
+
+    /** Shows the active hand with its title aligned to the box below the player marker. */
+    private fun drawHand(state: GameTableState) {
+        addBorderedBox(365, 794, 480, 102, "#22463B", "#7AC7B0", 12)
+        addFrameComponents(
+            Label(
+                posX = 365, posY = 774, width = 480, height = 18,
+                text = if (isStartingGame) "Handkarten werden verdeckt verteilt" else "Handkarten von " +
+                    state.players[state.currentPlayerIndex].name +
+                    " (" + state.handCards.size + "/6)",
+                font = tableFont(14),
+                alignment = Alignment.TOP_LEFT
+            )
+        )
+        if (isStartingGame) return
+        val occupiedWidth = state.handCards.size * 64 +
+            (state.handCards.size - 1).coerceAtLeast(0) * 10
+        val firstX = 596.0 - occupiedWidth / 2.0
+        state.handCards.forEachIndexed { index, card ->
+            addTargetCard(firstX + index * 74, 797.0, card, GameTarget.Hand(index))
+        }
+    }
+
+    /** Creates the six action buttons and their cost captions. */
+    private fun drawActions() {
+        addFrameComponents(
+            text(1220, 119, 192, 34, "Spielaktionen",
+                tableFont(18, weight = Font.FontWeight.BOLD))
+        )
+        GameAction.entries.forEachIndexed { index, action ->
+            val x = 1220
+            val y = ACTION_TOPS[index]
+            val border = Label(
+                posX = x, posY = y, width = 192, height = 84,
+                text = "", visual = fill("#7AC7B0", 12)
+            ).apply { isDisabled = true }
+            val button = Button(
+                posX = x + 1, posY = y + 1, width = 190, height = 82,
+                text = "", visual = fill("#315E50", 11, true)
+            )
+            val caption = text(
+                x + 8, y + 14, 176, 44, action.caption,
+                tableFont(14, weight = Font.FontWeight.BOLD)
+            )
+            val cost = text(
+                x + 8, y + 61, 176, 17, action.cost.toString() + " AP",
+                tableFont(12, "#C8DFD0")
+            )
+            button.onMouseClicked = { chooseAction(action) }
+            actionWidgets[action] = ActionWidgets(border, button, caption, cost)
+            addFrameComponents(border, button, caption, cost)
+        }
+    }
+
+    /** Selects an enabled mode, or forwards the immediate idea action. */
+    private fun chooseAction(action: GameAction) {
+        val state = tableState ?: return
+        if (isStartingGame || waitingForRefresh || !hasActionHandler(action) ||
+            !selection.selectAction(action, state.availableActions)) {
+            return
+        }
+        highlightedAction = action
+        instructionLabel.text = action.hint
+        if (action == GameAction.GAIN_IDEA) {
+            submit(onGainIdea)
+        } else {
+            refreshSelectionStyles()
+        }
+    }
+
+    /** Highlights a valid UI target and forwards it to the host if connected. */
+    private fun chooseTarget(target: GameTarget) {
+        val state = tableState ?: return
+        if (isStartingGame || waitingForRefresh || onTargetSelected == null ||
+            !selection.selectTarget(target, state)) return
+        val action = selection.selectedAction ?: return
+        val callback = onTargetSelected ?: return
+        submit { callback(action, target) }
+    }
+
+    /** Blocks repeated submissions until the next render; exceptions remain visible. */
+    private fun submit(callback: (() -> Unit)?) {
+        if (callback == null || isStartingGame || waitingForRefresh) return
+        waitingForRefresh = true
+        refreshSelectionStyles()
+        try {
+            callback()
+        } catch (error: Exception) {
+            waitingForRefresh = false
+            refreshSelectionStyles()
+            throw error
+        }
+    }
+
+    /** Updates highlights and interactive states without changing game data. */
+    private fun refreshSelectionStyles() {
+        val state = tableState ?: return
+        actionWidgets.forEach { (action, widgets) ->
+            val enabled = !isStartingGame && !waitingForRefresh &&
+                action in state.availableActions && hasActionHandler(action)
+            val selected = action in state.availableActions && highlightedAction == action
+            val style = ActionStyle(enabled, selected)
+            if (widgets.style == style) return@forEach
+            widgets.style = style
+            val ink = when {
+                selected -> "#12352B"
+                !enabled -> "#93AEA2"
+                else -> "#F8FFF9"
+            }
+            widgets.border.visual = fill(
+                if (enabled || selected) "#7AC7B0" else "#556F63", 12
+            )
+            widgets.button.visual = fill(
+                when {
+                    selected -> "#FFC83D"
+                    !enabled -> "#284238"
+                    else -> "#315E50"
+                }, 11, true
+            )
+            widgets.button.isDisabled = !enabled
+            widgets.caption.font = tableFont(14, ink, Font.FontWeight.BOLD)
+            widgets.cost.font = tableFont(
+                12, if (!enabled || selected) ink else "#C8DFD0"
+            )
+        }
+        targetCards.forEach { (target, view) ->
+            view.isSelected = selection.selectedTarget == target
+            val disabled = isStartingGame || waitingForRefresh || onTargetSelected == null
+            if (view.isDisabled != disabled) view.isDisabled = disabled
+        }
+        researchButtons.forEach { (target, button) ->
+            val disabled = isStartingGame || waitingForRefresh || onTargetSelected == null
+            if (button.isDisabled != disabled) button.isDisabled = disabled
+            val selected = selection.selectedTarget == target
+            if (researchHighlights[target] != selected) {
+                researchHighlights[target] = selected
+                button.visual = fill(if (selected) "#FFC83D" else "#315E50", 6, true)
+            }
+        }
+        publicationButtons.forEach {
+            val disabled = onPublicationsRequested == null || isStartingGame || waitingForRefresh
+            if (it.isDisabled != disabled) it.isDisabled = disabled
+        }
+        nextButton?.let { button ->
+            val disabled = onEndTurn == null || isStartingGame || waitingForRefresh
+            if (nextButtonDisabled != disabled) {
+                nextButtonDisabled = disabled
+                button.isDisabled = disabled
+                button.visual = fill(if (disabled) "#284238" else "#FFC83D", 8, true)
+                button.font = tableFont(
+                    18, if (disabled) "#93AEA2" else "#12352B", Font.FontWeight.SEMI_BOLD
+                )
+            }
+        }
+    }
+
+    /** Requires a host callback before an action can be submitted. */
+    private fun hasActionHandler(action: GameAction): Boolean =
+        if (action == GameAction.GAIN_IDEA) onGainIdea != null else onTargetSelected != null
+
+    /** Adds a face card whose click identifies a hand or literature position. */
+    private fun addTargetCard(
+        x: Double, y: Double, card: CardFaceState, target: GameTarget
+    ) {
+        val view = GameCardView(x, y, card)
+        view.onCardClicked = { chooseTarget(target) }
+        targetCards += target to view
+        addFrameComponents(view)
+    }
+
+    /** Draws a compact public pile, keeping its current top card readable. */
+    private fun pile(
+        x: Int, y: Int, caption: String, cards: List<CardFaceState>,
+        publication: Boolean = false,
+        onClick: () -> Unit
+    ): Button {
+        val border = Label(
+            posX = x, posY = y, width = 64, height = 72,
+            text = "", visual = fill(if (publication) "#FFC83D" else "#7AC7B0", 8)
+        ).apply { isDisabled = true }
+        val button = Button(
+            posX = x + 2, posY = y + 2, width = 60, height = 68,
+            text = "", visual = fill(if (publication) "#705821" else "#315E50", 6, true)
+        )
+        val top = cards.lastOrNull()
+        addFrameComponents(
+            border,
+            button,
+            text(x + 6, y + 4, 54, 18, caption,
+                tableFont(10, weight = Font.FontWeight.BOLD)).apply {
+                alignment = Alignment.CENTER_LEFT
+            },
+            text(
+                x + 2, y + 24, 60, 21,
+                if (top == null) "" else top.value.toString() + top.suit,
+                tableFont(16, weight = Font.FontWeight.BOLD)
+            ),
+            text(
+                x + 1, y + (if (top == null) 28 else 48), 62, 20,
+                cards.size.toString() + " Karten",
+                tableFont(10, weight = Font.FontWeight.BOLD)
+            )
+        )
+        button.onMouseClicked = { onClick() }
+        return button
+    }
+
+    /** Returns the Figma pile position for a fixed seat. */
+    private fun pilePosition(seat: Int, suitIndex: Int, publication: Boolean): Pair<Int, Int> =
+        when (seat) {
+            0 -> (410 + (if (publication) 4 else suitIndex) * 77) to 600
+            1 -> 163 to (222 + (if (publication) 4 else suitIndex) * 77)
+            2 -> (412 + (if (publication) 4 else suitIndex) * 77) to 143
+            else -> 950 to (if (publication) 226 else 534 - suitIndex * 77)
+        }
+
+    /**
+     * Displays private hands with the rounded miniature cards from the design.
+     * The corner radius remains eight pixels instead of shrinking with the PNG.
+     */
+    private fun drawHiddenHand(seat: Int, count: Int) {
+        repeat(count) { index ->
+            val step = index + (5.0 - count) / 2.0
+            val center = hiddenHandCenter(seat, index, count)
+            val angle = hiddenHandAngle(seat, step)
+            addFrameComponents(hiddenHandBack(center.first, center.second, angle))
+        }
+    }
+
+    /**
+     * Uses the cached SVG miniature with the original pattern, an eight-pixel
+     * corner radius and a one-pixel cream outline. The image needs no per-frame
+     * canvas decoding or extra child components.
+     */
+    private fun hiddenHandBack(centerX: Double, centerY: Double, angle: Double): Label =
+        Label(
+            posX = centerX - 15, posY = centerY - 22.5,
+            width = 30, height = 45,
+            text = "", visual = ImageVisual("images/hand-back.svg")
+        ).apply {
+            isDisabled = true
+            rotation = angle
+        }
+
+    /** Places each fan beside its marker, clear of the player name and table rim. */
+    private fun hiddenHandCenter(seat: Int, index: Int, count: Int): Pair<Double, Double> {
+        val step = index + (5.0 - count) / 2.0
+        return when (seat) {
+            0 -> (508.0 - 3.25 * step) to (701.5 + 4.0 * step)
+            1 -> (106.0 - 3.5 * step) to (412.0 + 4.0 * step)
+            2 -> (516.0 - 3.25 * step) to (107.0 - 4.0 * step)
+            else -> (1079.0 - 3.25 * step) to (433.0 - 4.0 * step)
+        }
+    }
+
+    /**
+     * Points the bottom fan's narrow lower ends toward its player marker.
+     * Keeps the left fan's backmost card leaning in the direction of the design.
+     * Interpolation preserves centered layouts when the hand has fewer cards.
+     */
+    private fun hiddenHandAngle(seat: Int, position: Double): Double = when {
+        seat == 0 -> -fanAngle(position)
+        seat != 1 -> fanAngle(position)
+        position < 1.0 -> -105.0 + 45.0 * position
+        else -> -75.0 + 15.0 * position
+    }
+
+    /** Interpolates the five reference angles for hands containing zero to six cards. */
+    private fun fanAngle(step: Double): Double = when {
+        step < 1.0 -> 10.0 + 20.0 * step
+        step <= 3.0 -> 30.0 + 15.0 * (step - 1.0)
+        else -> 60.0 + 20.0 * (step - 3.0)
+    }
+
+    /** Adds a bordered rounded rectangle using two supported BGW visuals. */
+    private fun addBorderedBox(
+        x: Int, y: Int, width: Int, height: Int,
+        color: String, border: String, radius: Int
+    ) {
+        addFrameComponents(
+            Label(
+                posX = x, posY = y, width = width, height = height,
+                text = "", visual = fill(border, radius)
+            ).apply { isDisabled = true },
+            Label(
+                posX = x + 1, posY = y + 1,
+                width = width - 2, height = height - 2,
+                text = "", visual = fill(color, radius - 1)
+            ).apply { isDisabled = true }
+        )
+    }
+
+    /** Creates a non-interactive label for static or dynamic text. */
+    private fun text(
+        x: Int, y: Int, width: Int, height: Int, value: String, font: Font
+    ): Label = Label(
+        posX = x, posY = y, width = width, height = height,
+        text = value, font = font, isWrapText = true
+    ).apply { isDisabled = true }
+
+    /** Creates an image label backed by a local classpath resource. */
+    private fun image(
+        x: Double, y: Double, width: Double, height: Double, fileName: String
+    ): Label = Label(
+        posX = x, posY = y, width = width, height = height,
+        text = "", visual = ImageVisual("images/" + fileName)
+    ).apply { isDisabled = true }
+
+    /** Creates a rounded fill, optionally with a pointer cursor. */
+    private fun fill(
+        color: String, radius: Int, clickable: Boolean = false
+    ): ColorVisual = ColorVisual(Color(color)).apply {
+        style.borderRadius = BorderRadius(radius)
+        if (clickable) style.cursor = Cursor.POINTER
+    }
+
+    /** Creates a font using the bundled Inter family. */
+    private fun tableFont(
+        size: Int, color: String = "#F8FFF9",
+        weight: Font.FontWeight = Font.FontWeight.NORMAL
+    ): Font = Font(size = size, color = Color(color), family = "Inter", fontWeight = weight)
+
+    /** Display names corresponding to the four research areas. */
+    private fun suitCaption(suit: CardSuit): String = when (suit) {
+        CardSuit.SPADES -> "♠ KI"
+        CardSuit.HEARTS -> "♥ IT-Sich."
+        CardSuit.DIAMONDS -> "♦ SE"
+        CardSuit.CLUBS -> "♣ Theorie"
+    }
+
+    /** Effective action appearance; unchanged values require no GUI mutation. */
+    private data class ActionStyle(val enabled: Boolean, val selected: Boolean)
+
+    /** The background and text layers belonging to an action button. */
+    private data class ActionWidgets(
+        val border: Label,
+        val button: Button,
+        val caption: Label,
+        val cost: Label,
+        var style: ActionStyle? = null
+    )
+
+    private companion object {
+        /** Shared action positions for the disabled preparation panel and live controls. */
+        val ACTION_TOPS = listOf(158, 276, 395, 517, 634, 751)
+
+        /** Research-area order in the storyboard. */
+        val SUITS = listOf(
+            CardSuit.SPADES, CardSuit.HEARTS, CardSuit.DIAMONDS, CardSuit.CLUBS
+        )
+    }
+}
