@@ -3,57 +3,79 @@ package service
 import entity.Faculty
 import entity.FacultyGame
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
 
+/**
+ * Tests for logging player actions.
+ */
 class PlayerActionServiceTest {
 
-
+    /**
+     * Checks that an action is correctly added to the action log.
+     */
     @Test
-    fun testActionLogStoresEntry() {
-        // Erstellt eine Fakultät und ein Spiel.
+    fun testLogActionStoresEntry() {
+        val rootService = RootService()
         val faculty = Faculty("Alice")
         val game = FacultyGame(mutableListOf(faculty))
 
-        // Fügt einen Protokolleintrag hinzu.
-        game.actionLog.add("${faculty.name}: Forschung vorantreiben")
+        rootService.currentGame = game
 
-        // Prüft, ob der Eintrag gespeichert wurde.
-        assertEquals(1, game.actionLog.size)
+        rootService.playerActionService.logAction(
+            faculty,
+            "Neue Idee gewinnen"
+        )
+
         assertEquals(
-            "Alice: Forschung vorantreiben",
-            game.actionLog[0]
+            listOf("Alice: Neue Idee gewinnen"),
+            game.actionLog
         )
     }
 
+    /**
+     * Checks that actions are stored in chronological order.
+     */
     @Test
-    fun testActionLogPreservesChronologicalOrder() {
-        // Erstellt eine Fakultät und ein Spiel.
+    fun testLogActionPreservesChronologicalOrder() {
+        val rootService = RootService()
         val faculty = Faculty("Alice")
         val game = FacultyGame(mutableListOf(faculty))
 
-        // Fügt zwei Aktionen nacheinander hinzu.
-        game.actionLog.add("${faculty.name}: Erste Aktion")
-        game.actionLog.add("${faculty.name}: Zweite Aktion")
+        rootService.currentGame = game
 
-        // Prüft die Anzahl der Einträge.
-        assertEquals(2, game.actionLog.size)
+        rootService.playerActionService.logAction(
+            faculty,
+            "Erste Aktion"
+        )
 
-        // Prüft die chronologische Reihenfolge.
-        assertEquals("Alice: Erste Aktion", game.actionLog[0])
-        assertEquals("Alice: Zweite Aktion", game.actionLog[1])
+        rootService.playerActionService.logAction(
+            faculty,
+            "Zweite Aktion"
+        )
+
+        assertEquals(
+            listOf(
+                "Alice: Erste Aktion",
+                "Alice: Zweite Aktion"
+            ),
+            game.actionLog
+        )
     }
 
+    /**
+     * Checks that logging an action without an active game
+     * throws an IllegalStateException.
+     */
     @Test
-    fun testActionLogCanBeCleared() {
-        // Erstellt ein Spiel mit einem Protokolleintrag.
-        val faculty = Faculty("Alice")
-        val game = FacultyGame(mutableListOf(faculty))
-        game.actionLog.add("${faculty.name}: Erste Aktion")
+    fun testLogActionWithoutRunningGame() {
+        val rootService = RootService()
 
-        // Leert das Protokoll.
-        game.actionLog.clear()
-
-        // Prüft, ob das Protokoll leer ist.
-        assertEquals(0, game.actionLog.size)
+        assertThrows(IllegalStateException::class.java) {
+            rootService.playerActionService.logAction(
+                Faculty("Alice"),
+                "Neue Idee gewinnen"
+            )
+        }
     }
 }
