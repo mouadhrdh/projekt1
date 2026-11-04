@@ -47,8 +47,8 @@ object GameTableStateMapper {
                             ?.map { it.toFaceState() }
                             .orEmpty()
                     },
-                    publications = faculty.publications.map {
-                        it.toFaceState()
+                    publications = faculty.publications.map { publication ->
+                        publication.map { it.toFaceState() }
                     }
                 )
             },

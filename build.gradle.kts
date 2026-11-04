@@ -53,4 +53,24 @@ tasks.register<JavaExec>("previewGameTable") {
     dependsOn(tasks.classes)
     classpath = sourceSets["main"].runtimeClasspath
     mainClass.set("gui.GameTablePreviewKt")
+
+    jvmArgs(
+        "--add-exports=java.desktop/sun.awt=ALL-UNNAMED",
+        "--add-exports=java.desktop/sun.lwawt=ALL-UNNAMED",
+        "--add-exports=java.desktop/sun.lwawt.macosx=ALL-UNNAMED"
+    )
+}
+
+tasks.register<JavaExec>("previewPublications") {
+    group = "application"
+    description = "Shows the publication preview."
+    dependsOn(tasks.classes)
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass.set("gui.preview.PublicationpreviewKt")
+
+    jvmArgs(
+        "--add-exports=java.desktop/sun.awt=ALL-UNNAMED",
+        "--add-exports=java.desktop/sun.lwawt=ALL-UNNAMED",
+        "--add-exports=java.desktop/sun.lwawt.macosx=ALL-UNNAMED"
+    )
 }

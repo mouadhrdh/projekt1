@@ -120,4 +120,38 @@ class FacultyApplication : BoardGameApplication(
             BoardGameApplication.loadFont(path, "Inter", weight)
         }
     }
+
+    /** Zeigt S06a über dem Spieltisch
+     *
+     * @param playerName Name des Spielers dessen Publikationen gezeigt werden
+     * @param publications Publikationen des Spielers, jede als Liste ihrer karten
+     */
+    private fun showPublicationOverview(
+        playerName: String,
+        publications: List<List<CardFaceState>>
+    ) {
+        val overview = PublicationOverviewScene(playerName, publications)
+        overview.onClose = { hideMenuScene(0) }
+        overview.onPublicationSelected = { index ->
+            showPublicationDetail(playerName, publications, index)
+        }
+        showMenuScene(overview)
+    }
+    /**
+     * Zeigt S06b für eine Veröffentlichung. "Zur Übersicht" führt zurück zu S06a.
+     *
+     * @param playerName Name des Spielers, dessen Veröffentlichung gezeigt wird.
+     * @param publications Alle Veröffentlichungen dieses Spielers.
+     * @param index Index (ab 0) der anzuzeigenden Veröffentlichung.
+     */
+    private fun showPublicationDetail(
+        playerName: String,
+        publications: List<List<CardFaceState>>,
+        index: Int
+    ) {
+        val detail = PublicationDetailScene(playerName, index + 1, publications[index])
+        detail.onBackToOverview = { showPublicationOverview(playerName, publications) }
+        detail.onClose = { hideMenuScene(0) }
+        showMenuScene(detail)
+    }
 }

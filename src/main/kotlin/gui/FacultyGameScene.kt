@@ -135,7 +135,7 @@ class FacultyGameScene : BoardGameScene(
      * The arguments contain a stable player index and a copied card list.
      * Viewing publications must not consume AP or advance the turn.
      */
-    var onPublicationsRequested: ((Int, List<CardFaceState>) -> Unit)? = null
+    var onPublicationsRequested: ((Int, List<List<CardFaceState>>) -> Unit)? = null
         set(value) {
             field = value
             refreshSelectionStyles()
@@ -535,7 +535,7 @@ class FacultyGameScene : BoardGameScene(
                 val publicationPosition = pilePosition(seat, 0, true)
                 val publication = pile(
                     publicationPosition.first, publicationPosition.second,
-                    "Publ.", player.publications, publication = true
+                    "Publ.", player.publications.flatten(), publication = true
                 ) {
                     onPublicationsRequested?.invoke(
                         playerIndex, player.publications.toList()

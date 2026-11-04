@@ -17,13 +17,8 @@ class StopCompetitionHandler(
             showError(GameAction.STOP_COMPETITION.hint)
             return
         }
-        try {
-            rootService.playerActionService.stopCompetition(target.playerIndex, target.suit)
-        } catch (error: IllegalArgumentException) {
-            showError(error.message ?: DEFAULT_ERROR)
-        } catch (error: IllegalStateException) {
-            showError(error.message ?: DEFAULT_ERROR)
-        }
+
+        showError("Diese Aktion wird erst mit der Service-Schicht aktiviert.")
     }
 
     companion object {
