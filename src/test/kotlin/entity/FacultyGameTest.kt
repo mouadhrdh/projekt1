@@ -6,14 +6,21 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import tools.aqua.bgw.util.Stack
 
+/** Tests für die Klasse FacultyGame*/
 class FacultyGameTest {
 
-    /** Hilfsfunktion: erzeugt Fakultäten mit den Namen "Fakultät 1", "Fakultät 2",... */
+    /** Erstellt eine Liste von Fakultäten mit automatisch vergebenen Namen
+     *
+     * @param count Anzahl der zu erstellenden Fakultäten
+     * @return Liste der Fakultäten mit den Namen "Fakultät 1", "Fakultät 2" usw.
+     */
     private fun faculties(count: Int) : List<Faculty> = List(count) {
         index -> Faculty("Fakultät ${index + 1}")
     }
 
-    /** Prüft, ob ein neues Spiel bei Fakultät 0 und Spielende und, ob das Spielende noch nicht eingeleitet ist */
+    /**
+     * Prüft, ob ein neues Spiel mit den vorgesehenen Anfangswerten startet.
+     */
     @Test
     fun newGameStartsWithInitialValues() {
         val game = FacultyGame(faculties(3))
@@ -23,7 +30,9 @@ class FacultyGameTest {
         assertEquals(3, game.faculties.size)
     }
 
-    /** Prüft, ob am Anfang des Spiels alle Stapel leer sind*/
+    /**
+     * Prüft, ob zu Beginn eines neuen Spiels alle Kartenstapel leer sind.
+     */
     @Test
     fun newGameStartsWithEmptyStacks() {
         val game = FacultyGame(faculties(2))
@@ -33,7 +42,9 @@ class FacultyGameTest {
         assertTrue(game.centralLiterature.isEmpty())
     }
 
-    /** Prüft, ob Log am Anfang leer */
+    /**
+     * Prüft, ob das Spiellog zu Beginn eines neuen Spiels leer ist.
+     */
     @Test
     fun newGameStartsWithEmptyLog() {
         val game = FacultyGame(faculties(2))
@@ -41,7 +52,10 @@ class FacultyGameTest {
         assertTrue(game.log.isEmpty())
     }
 
-    /** Prüft, ob das Spiel den übergebenen Nachziehstapel verwendet */
+    /**
+     * Prüft, ob der beim Erstellen des Spiels übergebene Nachziehstapel
+     * vom Spiel verwendet wird.
+     */
     @Test
     fun gameUsesTheGivenDrawStack() {
         val drawStack = Stack<ResearchCard>()
@@ -51,11 +65,15 @@ class FacultyGameTest {
 
         assertSame(drawStack, game.drawStack)
 
-        //Prüft, ob die karte die sich bereits auf dem Stapel befindet, weiterhin vorhanden ist
+        /** Prüft, ob die bereits im Nachziehstapel enthaltene Karte
+         * weiterhin vorhanden ist.
+         */
         assertEquals(1, game.drawStack.size)
     }
 
-    /** Prüft, ob der Zug an die nächste Fakultät gegeben wird */
+    /**
+     * Prüft, ob der Zug an die nächste Fakultät weitergegeben wird.
+     */
     @Test
     fun nextFacultyMovesToTheFollowingFaculty() {
         val game = FacultyGame(faculties(3))
@@ -67,8 +85,10 @@ class FacultyGameTest {
         assertEquals(2, game.facultyAtTurn)
     }
 
-    /** Nach der letzten Fakultät beginnt die Runde wieder bei 0;
-     * Prüfung mit 2 Fakultäten */
+    /**
+     * Prüft, ob nach der letzten Fakultät wieder die erste Fakultät
+     * an die Reihe kommt (Beispiel mit zwei Fakultäten).
+     */
     @Test
     fun nextFacultyWrapsAroundTheLastFaculty() {
         val game = FacultyGame(faculties(2))

@@ -3,7 +3,7 @@ package entity
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
-
+/** Tests für das Enum CardValue */
 class CardValueTest {
 
     /** Prüft, ob die Kartenwerte korrekt als Strings dargestellt werden*/

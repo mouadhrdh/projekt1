@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertFalse
 
+/** Test für Klasse ResearchCard*/
 class ResearchCardTest {
 
     /** Prüft, dass zwei separat erzeugte Karten mit demselben Wert und derselben Farbe

@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 
+/** Test für Faculty */
 class FacultyTest {
 
     /** Prüft, ob ein neuer Spieler ohne AP, ohne Handkarten und ohne Publikationen startet */
@@ -77,8 +78,8 @@ class FacultyTest {
         val stack = faculty.researchActivity.getValue(CardSuit.SPADES)
         assertEquals(2, stack.size)
 
-        // Prüft, dass es dasselbe Objekt ist, nicht nur eine gleiche Karte
-        assertSame(second, stack.peek()) // peek() oberste Karte ansehen
+        /** Prüft, dass es dasselbe Objekt ist, nicht nur eine gleiche Karte */
+        assertSame(second, stack.peek())
     }
 
     /** Prüft, ob zu Beginn der Spieler 2 AP erhält */
