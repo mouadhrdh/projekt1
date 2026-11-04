@@ -31,10 +31,23 @@ class PlayerSetupState {
      */
     var onStartGame: ((List<String>, Boolean) -> Unit)? = null
 
-    /** Whether all active names are filled and a start callback exists. */
+    /**
+     * Whether any nonempty active names are equal after trimming whitespace.
+     *
+     * Names are compared case-sensitively. Blank and hidden slots are ignored,
+     * so the GUI can show duplicate-name feedback independently of other input.
+     */
+    val hasDuplicateActiveNames: Boolean
+        get() = hasDuplicateNames(names.take(playerCount).map { it.trim() })
+
+    /**
+     * Whether a start callback exists and all active names are valid.
+     *
+     * After trimming surrounding whitespace, active names must be
+     * nonempty and pairwise distinct. Hidden slots are ignored.
+     */
     val canStart: Boolean
-        get() = onStartGame != null &&
-                names.take(playerCount).all { it.isNotBlank() }
+        get() = onStartGame != null && validActiveNames() != null
 
     /**
      * Changes the number of participating players.
@@ -100,6 +113,11 @@ class PlayerSetupState {
     /**
      * Sends a valid configuration to the registered start callback.
      *
+     * Only active names are checked and forwarded. They must be nonempty
+     * and pairwise distinct after trimming surrounding whitespace.
+     * Invalid names prevent the callback from being invoked.
+     * Stored form input is not changed by validation.
+     *
      * The callback is invoked synchronously. Exceptions raised
      * by the callback are propagated to its caller.
      *
@@ -107,13 +125,40 @@ class PlayerSetupState {
      */
     fun requestStart(): Boolean {
         val callback = onStartGame ?: return false
-        val selectedNames = names.take(playerCount).map { it.trim() }
-
-        if (selectedNames.any { it.isEmpty() }) {
-            return false
-        }
+        val selectedNames = validActiveNames() ?: return false
 
         callback(selectedNames, shuffleOrder)
         return true
+    }
+
+    /**
+     * Validates a trimmed snapshot of the participating players' names.
+     *
+     * Names are compared case-sensitively. Hidden slots and stored
+     * text-field contents remain unchanged.
+     *
+     * @return The active, trimmed names, or null if a name is empty
+     * or occurs more than once.
+     */
+    private fun validActiveNames(): List<String>? {
+        val selectedNames = names.take(playerCount).map { it.trim() }
+        if (
+            selectedNames.any { it.isEmpty() } ||
+            hasDuplicateNames(selectedNames)
+        ) {
+            return null
+        }
+        return selectedNames
+    }
+
+    /**
+     * Checks trimmed names for repeated nonempty entries.
+     *
+     * @param selectedNames Trimmed names of participating players.
+     * @return true if a nonempty name occurs more than once.
+     */
+    private fun hasDuplicateNames(selectedNames: List<String>): Boolean {
+        val enteredNames = selectedNames.filter { it.isNotEmpty() }
+        return enteredNames.toSet().size != enteredNames.size
     }
 }
