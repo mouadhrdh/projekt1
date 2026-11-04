@@ -1,5 +1,6 @@
 package service
 
+import entity.CardSuit
 import entity.ResearchCard
 
 /**
@@ -78,4 +79,60 @@ class PlayerActionService(val rootService: RootService) : AbstractRefreshingServ
         faculty.actionPoints -= 1
         onAllRefreshables { refreshAfterAction() }
     }
+
+    fun publishResearch(suit: CardSuit){
+        val game = checkNotNull(rootService.currentGame) { "Es läuft kein Spiel." }
+        val faculty = game.faculties[game.facultyAtTurn]
+
+        //überprüfen, ob der Spieler spielen darf
+        check(faculty.actionPoints >= 2) { "Nicht genug Aktionspunkte." }
+
+        val researchStack = checkNotNull(faculty.researchActivity[suit]) { "Forschungsgebiet existiert nicht." }
+        val cardCount = researchStack.size
+        check(cardCount >= 2) { "Der Forschungsstapel muss mindestens 2 Karten enthalten." }
+
+        //überprüfen, ob das die erste Publikation ist
+        val isFirstPublication = game.faculties.none { otherFaculty ->
+            otherFaculty.publications.any { it.suit == suit }
+        }
+
+        // Karten verschieben
+        // wir nehmen alle Karten nacheinander herunter
+        // und packen sie in eine Liste
+
+        val cardsToPublish = mutableListOf<ResearchCard>()
+        while (researchStack.size > 0) {
+            cardsToPublish.add(researchStack.pop())
+        }
+        faculty.publications.addAll(cardsToPublish)
+
+        //punkte berechnen
+        val basePoints = when (cardCount) {
+            2 -> 3
+            3 -> 5
+            4 -> 7
+            else -> 9
+        }
+
+        val totalPoints = basePoints + if (isFirstPublication) 1 else 0
+        faculty.researchPoints += totalPoints
+
+        //Aktionspunkte abziehen
+        faculty.actionPoints -= 2
+        onAllRefreshables { refreshAfterAction() }
+
+    }
+
+
+
+
+
+
+
+
+
+
+
+
+
 }
