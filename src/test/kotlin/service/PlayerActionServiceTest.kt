@@ -309,6 +309,17 @@ class PlayerActionServiceTest {
         assertEquals(handSizeBefore, faculty.handCards.size)
         assertEquals(actionPointsBefore, faculty.actionPoints)
     }
+    /** Prüft, dass "Literatur nutzen" genau einmal ins Protokoll geschrieben wird. */
+    @Test
+    fun testUseLiteratureIsLogged() {
+        val rootService = RootService()
+        val faculty = setupGame(rootService)
+        val cards = fillLiterature(rootService)
+
+        rootService.playerActionService.useLiterature(cards[0])
+
+        assertEquals(listOf("${faculty.name}: Literatur nutzen"), rootService.currentGame!!.log)
+    }
 
 
 
