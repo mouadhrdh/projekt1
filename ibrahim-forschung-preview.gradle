@@ -1,0 +1,17 @@
+// Lokaler Sichttest: Main.kt und die gemeinsame Anwendung bleiben unverändert.
+allprojects {
+    plugins.withId('application') {
+        tasks.register('previewForschung', JavaExec) {
+            group = 'Anwendung'
+            description = 'Startet den isolierten GUI-Sichttest für Forschung vorantreiben.'
+            dependsOn 'classes'
+            classpath = sourceSets.main.runtimeClasspath
+            mainClass = 'gui.IbrahimResearchPreview'
+            standardInput = System.in
+
+            if (project.hasProperty('forschungCase')) {
+                args project.property('forschungCase').toString()
+            }
+        }
+    }
+}

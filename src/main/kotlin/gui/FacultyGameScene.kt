@@ -1,11 +1,13 @@
 package gui
 
 import entity.CardSuit
+import entity.CardValue
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 import tools.aqua.bgw.animation.Animation
 import tools.aqua.bgw.animation.DelayAnimation
 import tools.aqua.bgw.animation.MovementAnimation
+import tools.aqua.bgw.animation.ParallelAnimation
 import tools.aqua.bgw.animation.SequentialAnimation
 import tools.aqua.bgw.components.ComponentView
 import tools.aqua.bgw.components.layoutviews.Pane
@@ -18,6 +20,7 @@ import tools.aqua.bgw.style.BorderRadius
 import tools.aqua.bgw.style.Cursor
 import tools.aqua.bgw.util.Font
 import tools.aqua.bgw.visual.ColorVisual
+import tools.aqua.bgw.visual.CompoundVisual
 import tools.aqua.bgw.visual.ImageVisual
 
 /**
@@ -49,12 +52,29 @@ class FacultyGameScene : BoardGameScene(
     /** Whether this scene has actually submitted a running deal animation. */
     private var dealAnimationRunning = false
 
+    /** Locks input while an already accepted draw is moving into the hand. */
+    private var isDrawingCard = false
+
+    /** Whether the draw timeline has been submitted to the frontend. */
+    private var drawAnimationRunning = false
+
     /** Invalidates callbacks belonging to an interrupted presentation. */
     private var presentationVersion = 0
 
     /** Fully prepared native timeline; every target is mounted before playback. */
     internal var preparedStartAnimation: SequentialAnimation? = null
         private set
+
+    /** Prepared native draw timeline, also accessible to lifecycle tests. */
+    internal var preparedDrawAnimation: SequentialAnimation? = null
+        private set
+
+    /** Invisible first-use preparation, separate from an actual draw. */
+    internal var preparedDrawWarmup: SequentialAnimation? = null
+        private set
+
+    /** Native animation initialization only needs to finish once per scene. */
+    private var drawWarmupFinished = false
 
     /** Collects a complete frame before attaching it in one root-list update. */
     private var stagedFrame: MutableList<ComponentView>? = null
@@ -65,6 +85,21 @@ class FacultyGameScene : BoardGameScene(
      * card node as an action border when the table is refreshed.
      */
     private var animationLayer: Pane<ComponentView>? = null
+
+    /** Stable hand group; its component identities survive card draws. */
+    private var handLayer: Pane<GameCardView>? = null
+
+    /** Only leaf image labels are animated, avoiding inherited movement on child artwork. */
+    private val drawSprites = mutableListOf<Label>()
+
+    /** Counter widgets updated in place after a completed draw. */
+    private var actionPointsLabel: Label? = null
+    private var handTitleLabel: Label? = null
+    private var drawCountLabel: Label? = null
+    private var lastRoundLabel: Label? = null
+
+    /** Deck artwork remains mounted when the number of visible backs changes. */
+    private val deckLayers = mutableListOf<Pair<Int, ComponentView>>()
 
     /** Card views paired with the target they represent. */
     private val targetCards = mutableListOf<Pair<GameTarget, GameCardView>>()
@@ -93,18 +128,6 @@ class FacultyGameScene : BoardGameScene(
         font = tableFont(14, "#C8DFD0"),
         isWrapText = true
     )
-
-    /**
-     * Executes the immediate "Neue Ideen gewinnen" request.
-     *
-     * The host must call [render] after handling the request.
-     * When null, the corresponding action stays disabled.
-     */
-    var onGainIdea: (() -> Unit)? = null
-        set(value) {
-            field = value
-            refreshSelectionStyles()
-        }
 
     /**
      * Receives an action and the hand, literature or research target selected.
@@ -145,13 +168,65 @@ class FacultyGameScene : BoardGameScene(
      * Displays a fresh snapshot and clears the previous input selection.
      *
      * Player seats depend on participant count, never on whose turn it is.
-     * A new host snapshot interrupts any unfinished initial-deal presentation.
+     * Other snapshots interrupt any unfinished card presentation.
      *
      * @param state Valid display data supplied by the host.
      */
     fun render(state: GameTableState) {
-        cancelGameStart()
+        cancelCardPresentation()
         renderFrame(state)
+    }
+
+    /**
+     * Prepares native draw animations without drawing a card or changing game data.
+     *
+     * Call from the host's [onSceneShown] when displaying a static initial table.
+     * An animated initial deal already exercises the same animation engine.
+     * All temporary movements stay invisible and input becomes available once
+     * initialization completes. Repeated calls after completion have no effect.
+     */
+    fun warmUpDrawAnimation() {
+        val state = tableState ?: return
+        if (drawWarmupFinished || isStartingGame || isDrawingCard || waitingForRefresh) return
+        val layer = animationLayer ?: return
+        while (drawSprites.size < 6) {
+            val index = drawSprites.size
+            val face = state.handCards.getOrNull(index) ?: CardFaceState(CardSuit.SPADES, CardValue.TWO)
+            val sprite = literatureMover(658.0, 459.0, face).apply { opacity = 0.0 }
+            drawSprites += sprite
+            layer.add(sprite)
+        }
+        val version = presentationVersion
+        isDrawingCard = true
+        refreshSelectionStyles()
+        var completed = false
+        val complete: () -> Unit = {
+            if (!completed && version == presentationVersion) {
+                completed = true
+                drawWarmupFinished = true
+                preparedDrawWarmup = null
+                drawAnimationRunning = false
+                isDrawingCard = false
+                refreshSelectionStyles()
+            }
+        }
+        val timeline = SequentialAnimation(
+            ParallelAnimation(drawSprites.map { sprite ->
+                MovementAnimation(
+                    componentView = sprite, fromX = sprite.posX, toX = sprite.posX,
+                    fromY = sprite.posY, toY = sprite.posY, duration = 1, persist = false
+                )
+            }),
+            DelayAnimation(1)
+        ).apply { onFinished = { complete() } }
+        preparedDrawWarmup = timeline
+        val ready = DelayAnimation(32).apply {
+            onFinished = {
+                if (version == presentationVersion && !playAnimation(timeline)) complete()
+            }
+        }
+        drawAnimationRunning = true
+        if (!playAnimation(ready)) complete()
     }
 
     /**
@@ -197,7 +272,7 @@ class FacultyGameScene : BoardGameScene(
         onFinished: () -> Unit = {}
     ): () -> Unit {
         val presentation = GameStartPresentation(state, dealingOrder)
-        cancelGameStart()
+        cancelCardPresentation()
         val version = presentationVersion
         isStartingGame = presentation.steps.isNotEmpty()
         var completed = false
@@ -250,7 +325,7 @@ class FacultyGameScene : BoardGameScene(
      * @param message Player-facing explanation provided by the host.
      */
     fun showActionError(message: String) {
-        if (isStartingGame) return
+        if (isStartingGame || isDrawingCard) return
         waitingForRefresh = false
         selection.reset()
         highlightedAction = null
@@ -271,6 +346,8 @@ class FacultyGameScene : BoardGameScene(
         publicationButtons.clear()
         nextButton = null
         nextButtonDisabled = null
+        deckLayers.clear()
+        drawSprites.clear()
         instructionLabel.text = ""
         val components = mutableListOf<ComponentView>()
         stagedFrame = components
@@ -284,6 +361,21 @@ class FacultyGameScene : BoardGameScene(
             }
             animationLayer = layer
             addFrameComponents(layer)
+            val hand = Pane<GameCardView>(
+                posX = 365, posY = 794, width = 480, height = 102,
+                visual = ColorVisual.TRANSPARENT
+            ).apply { zIndex = 1000 }
+            handLayer = hand
+            addFrameComponents(hand)
+            // Warm the same face artwork used during draws before the first click.
+            addFrameComponents(Label(
+                width = 1, height = 1, text = "",
+                visual = CompoundVisual(CardSuit.entries.flatMap { suit ->
+                    CardValue.entries.map { value ->
+                        ImageVisual("images/card-faces/${suit.name.lowercase()}-${value.name.lowercase()}.svg")
+                    }
+                })
+            ).apply { opacity = 0.0; isDisabled = true })
             drawTable()
             drawHeader(state)
             drawPlayers(state)
@@ -296,7 +388,7 @@ class FacultyGameScene : BoardGameScene(
                 drawActions()
             }
             addFrameComponents(instructionLabel)
-            if (state.canEndTurn && !isStartingGame) {
+            if (!isStartingGame) {
                 val next = Button(
                     posX = 937, posY = 833, width = 185, height = 45,
                     text = "Weiter",
@@ -304,6 +396,7 @@ class FacultyGameScene : BoardGameScene(
                     visual = fill("#FFC83D", 8, true)
                 )
                 next.isDisabled = onEndTurn == null
+                next.isVisible = state.canEndTurn
                 next.onMouseClicked = { submit(onEndTurn) }
                 nextButton = next
                 addFrameComponents(next)
@@ -323,14 +416,129 @@ class FacultyGameScene : BoardGameScene(
         pending.addAll(components)
     }
 
-    /** Cancels stale startup callbacks when a newer host snapshot arrives. */
-    private fun cancelGameStart() {
+    /** Cancels stale presentation callbacks when a newer host snapshot arrives. */
+    private fun cancelCardPresentation() {
         presentationVersion++
-        val wasPlaying = dealAnimationRunning
+        val wasPlaying = dealAnimationRunning || drawAnimationRunning
         dealAnimationRunning = false
+        drawAnimationRunning = false
         isStartingGame = false
+        isDrawingCard = false
         preparedStartAnimation = null
+        preparedDrawAnimation = null
+        preparedDrawWarmup = null
         if (wasPlaying) stopAllAnimations()
+    }
+
+    /** Only presents a completed service update; it never draws or spends AP. */
+    private fun isSingleCardDraw(before: GameTableState, after: GameTableState): Boolean {
+        if (before.currentPlayerIndex != after.currentPlayerIndex ||
+            before.players.size != after.players.size ||
+            after.handCards.size != before.handCards.size + 1 ||
+            after.handCards.dropLast(1) != before.handCards ||
+            after.drawCount != before.drawCount - 1 ||
+            after.actionPoints != before.actionPoints - 1 ||
+            after.literature != before.literature ||
+            after.discardCount != before.discardCount || after.discardTop != before.discardTop
+        ) return false
+        return before.players.indices.all { index ->
+            val old = before.players[index]
+            val new = after.players[index]
+            val added = if (index == before.currentPlayerIndex) 1 else 0
+            old.name == new.name && new.handCount == old.handCount + added &&
+                old.research == new.research && old.publications == new.publications
+        }
+    }
+
+    /** Animates only leaf artwork while keeping all table and hand components mounted. */
+    private fun animateCardDraw(after: GameTableState) {
+        cancelCardPresentation()
+        val version = presentationVersion
+        isDrawingCard = true
+        waitingForRefresh = false
+        highlightedAction = null
+        selection.reset()
+        val hand = requireNotNull(handLayer)
+        val layer = requireNotNull(animationLayer)
+        val previousViews = hand.components.toList()
+        val cardToX = handCardX(after.handCards.lastIndex, after.handCards.size) - hand.posX
+        val cardToY = 797.0 - hand.posY
+        val mover = GameCardView(
+            cardToX, cardToY, after.handCards.last()
+        ).apply {
+            opacity = 0.0
+            isDisabled = true
+            onCardClicked = { chooseTarget(GameTarget.Hand(after.handCards.lastIndex)) }
+        }
+        hand.add(mover)
+        targetCards += GameTarget.Hand(after.handCards.lastIndex) to mover
+        val views = hand.components.toList()
+        val movements = after.handCards.mapIndexed { index, card ->
+            val fromX = if (index < previousViews.size) hand.posX + previousViews[index].posX else 658.0
+            val fromY = if (index < previousViews.size) hand.posY + previousViews[index].posY else 459.0
+            val sprite = if (index < drawSprites.size) {
+                drawSprites[index].apply {
+                    posX = fromX
+                    posY = fromY
+                    val path = "images/card-faces/${card.suit.name.lowercase()}-${card.value.name.lowercase()}.svg"
+                    if ((visual as? ImageVisual)?.path != path) visual = ImageVisual(path)
+                    opacity = 1.0
+                }
+            } else {
+                literatureMover(fromX, fromY, card).also {
+                    drawSprites += it
+                    layer.add(it)
+                }
+            }
+            MovementAnimation(
+                componentView = sprite, fromX = fromX, fromY = fromY,
+                toX = handCardX(index, after.handCards.size), toY = 797,
+                duration = 240, persist = true
+            )
+        }
+        previousViews.forEach { if (it.opacity != 0.0) it.opacity = 0.0 }
+        instructionLabel.text = ""
+        refreshSelectionStyles()
+        var completed = false
+        val complete: () -> Unit = {
+            if (!completed && version == presentationVersion) {
+                completed = true
+                // Update just the hand positions, never reconstruct the scene.
+                views.forEachIndexed { index, view ->
+                    val x = handCardX(index, after.handCards.size) - hand.posX
+                    if (view.posX != x) view.posX = x
+                    if (view.opacity != 1.0) view.opacity = 1.0
+                }
+                drawSprites.forEach { if (it.opacity != 0.0) it.opacity = 0.0 }
+                drawAnimationRunning = false
+                isDrawingCard = false
+                preparedDrawAnimation = null
+                tableState = after
+                actionPointsLabel?.text = "Aktionspunkte: ${after.actionPoints} / 2"
+                handTitleLabel?.text = "Handkarten von ${after.players[after.currentPlayerIndex].name} " +
+                    "(${after.handCards.size}/6)"
+                drawCountLabel?.text = "${after.drawCount} Karten"
+                val lastRoundText = if (after.lastRound) "Schlussrunde" else ""
+                lastRoundLabel?.let { if (it.text != lastRoundText) it.text = lastRoundText }
+                deckLayers.forEach { (minimum, view) ->
+                    val visible = after.drawCount >= minimum
+                    if (view.isVisible != visible) view.isVisible = visible
+                }
+                nextButton?.let { if (it.isVisible != after.canEndTurn) it.isVisible = after.canEndTurn }
+                refreshSelectionStyles()
+            }
+        }
+        val timeline = SequentialAnimation(
+            ParallelAnimation(movements)
+        ).apply { onFinished = { complete() } }
+        preparedDrawAnimation = timeline
+        val ready = DelayAnimation(32).apply {
+            onFinished = {
+                if (version == presentationVersion && !playAnimation(timeline)) complete()
+            }
+        }
+        drawAnimationRunning = true
+        if (!playAnimation(ready)) complete()
     }
 
     /**
@@ -476,12 +684,12 @@ class FacultyGameScene : BoardGameScene(
                 if (isStartingGame) "Spiel wird vorbereitet" else
                     "Aktionspunkte: " + state.actionPoints + " / 2",
                 tableFont(20, weight = Font.FontWeight.BOLD)
-            ),
+            ).also { actionPointsLabel = it },
             text(
                 1200, 63, 232, 26,
                 if (state.lastRound) "Schlussrunde" else "",
                 tableFont(16, "#FFC83D", Font.FontWeight.SEMI_BOLD)
-            )
+            ).also { lastRoundLabel = it }
         )
     }
 
@@ -576,22 +784,26 @@ class FacultyGameScene : BoardGameScene(
         addBorderedBox(635, 447, 104, 116, "#22463B", "#7AC7B0", 12)
         addBorderedBox(751, 447, 104, 116, "#22463B", "#7AC7B0", 12)
 
-        if (state.drawCount > 0) {
-            if (state.drawCount > 1) {
-                addBorderedBox(651, 459, 64, 96, "#155E75", "#F7F1E3", 8)
-            }
-            if (state.drawCount > 2) {
-                addBorderedBox(654, 459, 64, 96, "#1D83A6", "#F7F1E3", 8)
-            }
-            addFrameComponents(image(657.0, 455.0, 69.0, 100.0, "card-back.png").apply {
-                if (isStartingGame) zIndex = 2000
-            })
+        addBorderedBox(651, 459, 64, 96, "#155E75", "#F7F1E3", 8).forEach {
+            it.isVisible = state.drawCount > 1
+            deckLayers += 2 to it
         }
+        addBorderedBox(654, 459, 64, 96, "#1D83A6", "#F7F1E3", 8).forEach {
+            it.isVisible = state.drawCount > 2
+            deckLayers += 3 to it
+        }
+        val deckCover = image(657.0, 455.0, 69.0, 100.0, "card-back.png").apply {
+            zIndex = 2000
+            isVisible = state.drawCount > 0
+        }
+        addFrameComponents(deckCover)
+        deckLayers += 1 to deckCover
         val counter = text(
             635, 563, 112, 20,
             if (isStartingGame) "wird verteilt" else state.drawCount.toString() + " Karten",
             tableFont(12, "#C8DFD0")
         )
+        drawCountLabel = counter
         addFrameComponents(counter)
 
         val discard = state.discardTop
@@ -617,15 +829,25 @@ class FacultyGameScene : BoardGameScene(
                     " (" + state.handCards.size + "/6)",
                 font = tableFont(14),
                 alignment = Alignment.TOP_LEFT
-            )
+            ).also { handTitleLabel = it }
         )
         if (isStartingGame) return
-        val occupiedWidth = state.handCards.size * 64 +
-            (state.handCards.size - 1).coerceAtLeast(0) * 10
-        val firstX = 596.0 - occupiedWidth / 2.0
+        val hand = requireNotNull(handLayer)
         state.handCards.forEachIndexed { index, card ->
-            addTargetCard(firstX + index * 74, 797.0, card, GameTarget.Hand(index))
+            val target = GameTarget.Hand(index)
+            val view = GameCardView(
+                handCardX(index, state.handCards.size) - hand.posX,
+                797.0 - hand.posY, card
+            ).apply { onCardClicked = { chooseTarget(target) } }
+            targetCards += target to view
+            hand.add(view)
         }
+    }
+
+    /** Shares the exact centered hand slots between static cards and the draw. */
+    private fun handCardX(index: Int, count: Int): Double {
+        val occupiedWidth = count * 64 + (count - 1).coerceAtLeast(0) * 10
+        return 596.0 - occupiedWidth / 2.0 + index * 74
     }
 
     /** Creates the six action buttons and their cost captions. */
@@ -659,26 +881,22 @@ class FacultyGameScene : BoardGameScene(
         }
     }
 
-    /** Selects an enabled mode, or forwards the immediate idea action. */
+    /** Selects an enabled action mode. */
     private fun chooseAction(action: GameAction) {
         val state = tableState ?: return
-        if (isStartingGame || waitingForRefresh || !hasActionHandler(action) ||
+        if (isStartingGame || isDrawingCard || waitingForRefresh || !hasActionHandler(action) ||
             !selection.selectAction(action, state.availableActions)) {
             return
         }
         highlightedAction = action
         instructionLabel.text = action.hint
-        if (action == GameAction.GAIN_IDEA) {
-            submit(onGainIdea)
-        } else {
-            refreshSelectionStyles()
-        }
+        refreshSelectionStyles()
     }
 
     /** Highlights a valid UI target and forwards it to the host if connected. */
     private fun chooseTarget(target: GameTarget) {
         val state = tableState ?: return
-        if (isStartingGame || waitingForRefresh || onTargetSelected == null ||
+        if (isStartingGame || isDrawingCard || waitingForRefresh || onTargetSelected == null ||
             !selection.selectTarget(target, state)) return
         val action = selection.selectedAction ?: return
         val callback = onTargetSelected ?: return
@@ -687,7 +905,7 @@ class FacultyGameScene : BoardGameScene(
 
     /** Blocks repeated submissions until the next render; exceptions remain visible. */
     private fun submit(callback: (() -> Unit)?) {
-        if (callback == null || isStartingGame || waitingForRefresh) return
+        if (callback == null || isStartingGame || isDrawingCard || waitingForRefresh) return
         waitingForRefresh = true
         refreshSelectionStyles()
         try {
@@ -703,7 +921,7 @@ class FacultyGameScene : BoardGameScene(
     private fun refreshSelectionStyles() {
         val state = tableState ?: return
         actionWidgets.forEach { (action, widgets) ->
-            val enabled = !isStartingGame && !waitingForRefresh &&
+            val enabled = !isStartingGame && !isDrawingCard && !waitingForRefresh &&
                 action in state.availableActions && hasActionHandler(action)
             val selected = action in state.availableActions && highlightedAction == action
             val style = ActionStyle(enabled, selected)
@@ -732,11 +950,11 @@ class FacultyGameScene : BoardGameScene(
         }
         targetCards.forEach { (target, view) ->
             view.isSelected = selection.selectedTarget == target
-            val disabled = isStartingGame || waitingForRefresh || onTargetSelected == null
+            val disabled = isStartingGame || isDrawingCard || waitingForRefresh || onTargetSelected == null
             if (view.isDisabled != disabled) view.isDisabled = disabled
         }
         researchButtons.forEach { (target, button) ->
-            val disabled = isStartingGame || waitingForRefresh || onTargetSelected == null
+            val disabled = isStartingGame || isDrawingCard || waitingForRefresh || onTargetSelected == null
             if (button.isDisabled != disabled) button.isDisabled = disabled
             val selected = selection.selectedTarget == target
             if (researchHighlights[target] != selected) {
@@ -745,11 +963,11 @@ class FacultyGameScene : BoardGameScene(
             }
         }
         publicationButtons.forEach {
-            val disabled = onPublicationsRequested == null || isStartingGame || waitingForRefresh
+            val disabled = onPublicationsRequested == null || isStartingGame || isDrawingCard || waitingForRefresh
             if (it.isDisabled != disabled) it.isDisabled = disabled
         }
         nextButton?.let { button ->
-            val disabled = onEndTurn == null || isStartingGame || waitingForRefresh
+            val disabled = onEndTurn == null || isStartingGame || isDrawingCard || waitingForRefresh
             if (nextButtonDisabled != disabled) {
                 nextButtonDisabled = disabled
                 button.isDisabled = disabled
@@ -762,8 +980,7 @@ class FacultyGameScene : BoardGameScene(
     }
 
     /** Requires a host callback before an action can be submitted. */
-    private fun hasActionHandler(action: GameAction): Boolean =
-        if (action == GameAction.GAIN_IDEA) onGainIdea != null else onTargetSelected != null
+    private fun hasActionHandler(action: GameAction): Boolean = onTargetSelected != null
 
     /** Adds a face card whose click identifies a hand or literature position. */
     private fun addTargetCard(
@@ -883,8 +1100,8 @@ class FacultyGameScene : BoardGameScene(
     private fun addBorderedBox(
         x: Int, y: Int, width: Int, height: Int,
         color: String, border: String, radius: Int
-    ) {
-        addFrameComponents(
+    ): List<Label> {
+        val layers = listOf(
             Label(
                 posX = x, posY = y, width = width, height = height,
                 text = "", visual = fill(border, radius)
@@ -895,6 +1112,8 @@ class FacultyGameScene : BoardGameScene(
                 text = "", visual = fill(color, radius - 1)
             ).apply { isDisabled = true }
         )
+        layers.forEach { addFrameComponents(it) }
+        return layers
     }
 
     /** Creates a non-interactive label for static or dynamic text. */
@@ -957,3 +1176,4 @@ class FacultyGameScene : BoardGameScene(
         )
     }
 }
+
