@@ -205,8 +205,8 @@ class PlayerActionServiceTest {
 
         assertEquals(0, faculty.researchActivity[suit]!!.size)
         assertEquals(2, faculty.publications.size)
-        assertTrue(faculty.publications.contains(card1))
-        assertTrue(faculty.publications.contains(card2))
+        assertTrue(faculty.publications.flatten().contains(card1))
+        assertTrue(faculty.publications.flatten().contains(card2))
     }
 
     /**
@@ -223,7 +223,7 @@ class PlayerActionServiceTest {
         //erst publikation an den gegner geben
         val opponent = game.faculties.first {it !== faculty}
         val suit = CardSuit.SPADES
-        opponent.publications.add(ResearchCard(CardValue.ACE, suit))
+        opponent.publications.add(listOf(ResearchCard(CardValue.ACE, suit)))
 
         faculty.researchPoints = 0
 
