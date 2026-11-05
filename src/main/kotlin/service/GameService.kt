@@ -26,6 +26,7 @@ class GameService(private val rootService: RootService) : AbstractRefreshingServ
         }
 
         if(game.endgameTurnsLeft == 0) {
+            calculateFinalScore()
             determineWinners()
             return
         }
