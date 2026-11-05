@@ -142,6 +142,74 @@ class PlayerActionServiceTest {
         }
     }
 
+    /** Legt 6 Karten in die zentrale Literatur und gibt sie in dieser Reihenfolge zurück. */
+    private fun fillLiterature(rootService: RootService): List<ResearchCard> {
+        val cards = List(6) { ResearchCard(CardValue.values()[it], CardSuit.values()[it % 4]) }
+        rootService.currentGame!!.centralLiterature.addAll(cards)
+        return cards
+    }
+    /** Prüft: 2 AP werden abgezogen, die Karte liegt auf dem passenden Stapel und die Lücke schließt sich. */
+    @Test
+    fun testUseLiterature() {
+        val rootService = RootService()
+        val faculty = setupGame(rootService)
+        val game = rootService.currentGame!!
+        val cards = fillLiterature(rootService)
+        val chosen = cards[2]
+
+        rootService.playerActionService.useLiterature(chosen)
+
+        assertEquals(0, faculty.actionPoints)
+        assertSame(chosen, faculty.researchActivity.getValue(chosen.suit).peek())
+        assertEquals(5, game.centralLiterature.size)
+        assertEquals(cards.filter { it !== chosen }, game.centralLiterature)
+    }
+
+    /** Prüft, dass die Aktion mit nur 1 Aktionspunkt verhindert wird und nichts verändert. */
+    @Test
+    fun testUseLiteratureWithoutActionPoints() {
+        val rootService = RootService()
+        val faculty = setupGame(rootService, actionPoints = 1)
+        val cards = fillLiterature(rootService)
+
+        assertThrows(IllegalStateException::class.java) {
+            rootService.playerActionService.useLiterature(cards[0])
+        }
+        assertEquals(1, faculty.actionPoints)
+        assertEquals(6, rootService.currentGame!!.centralLiterature.size)
+    }
+
+    /** Prüft, dass eine Karte außerhalb der zentralen Literatur abgelehnt wird. */
+    @Test
+    fun testUseLiteratureWithForeignCard() {
+        val rootService = RootService()
+        val faculty = setupGame(rootService)
+        fillLiterature(rootService)
+
+        assertThrows(IllegalArgumentException::class.java) {
+            rootService.playerActionService.useLiterature(ResearchCard(CardValue.ACE, CardSuit.SPADES))
+        }
+        assertEquals(2, faculty.actionPoints)
+    }
+    /** Prüft, dass nach "Literatur nutzen" genau einmal refreshAfterAction aufgerufen wird. */
+    @Test
+    fun testUseLiteratureCallsRefresh() {
+        val rootService = RootService()
+        setupGame(rootService)
+        val cards = fillLiterature(rootService)
+        var refreshCount = 0
+        rootService.playerActionService.addRefreshable(object : Refreshable {
+            override fun refreshAfterAction() {
+                refreshCount++
+            }
+        })
+
+        rootService.playerActionService.useLiterature(cards[0])
+
+        assertEquals(1, refreshCount)
+    }
+
+
 
     /**
      * Tests that Neue Idee gewinnen successfully draws a card,
@@ -241,6 +309,18 @@ class PlayerActionServiceTest {
         assertEquals(handSizeBefore, faculty.handCards.size)
         assertEquals(actionPointsBefore, faculty.actionPoints)
     }
+    /** Prüft, dass "Literatur nutzen" genau einmal ins Protokoll geschrieben wird. */
+    @Test
+    fun testUseLiteratureIsLogged() {
+        val rootService = RootService()
+        val faculty = setupGame(rootService)
+        val cards = fillLiterature(rootService)
+
+        rootService.playerActionService.useLiterature(cards[0])
+
+        assertEquals(listOf("${faculty.name}: Literatur nutzen"), rootService.currentGame!!.log)
+    }
+
 
 
 
