@@ -140,4 +140,150 @@ class PlayerActionServiceTest {
             rootService.playerActionService.finishAdjustStrategy(ResearchCard(CardValue.KING, CardSuit.HEARTS))
         }
     }
+    /**
+     * Testet, dass Forschung vorantreiben erfolgreich ausgeführt wird.
+     */
+    @Test
+    fun testAdvanceResearchSuccessfully() {
+
+        val rootService = RootService()
+        val faculty = setupGame(rootService)
+
+        val game = rootService.currentGame!!
+
+        // Die erste Handkarte auswählen.
+        val card = faculty.handCards[0]
+
+        // Ausgangszustand speichern.
+        val initialHandSize = faculty.handCards.size
+        val initialDrawStackSize = game.drawStack.size
+
+        // Aktion ausführen.
+        rootService.playerActionService.advanceResearch(card)
+
+        // 1 AP wurde verbraucht.
+        assertEquals(
+            1,
+            faculty.actionPoints
+        )
+
+        // Die Hand enthält jetzt eine Karte weniger.
+        assertEquals(
+            initialHandSize - 1,
+            faculty.handCards.size
+        )
+
+        // Die Karte befindet sich nicht mehr auf der Hand.
+        assertFalse(
+            faculty.handCards.contains(card)
+        )
+
+        // Die Karte wurde auf den Forschungsstapel
+        // ihrer Farbe gelegt.
+        val researchPile = faculty.researchActivity
+            .getValue(card.suit)
+
+        assertTrue(
+            researchPile.peekAll().contains(card)
+        )
+
+        // Der Nachziehstapel wurde entsprechend verändert.
+        assertEquals(
+            initialDrawStackSize - 1,
+            game.drawStack.size
+        )
+    }
+
+    /**
+     * Testet, dass Forschung vorantreiben mit 0 AP
+     * nicht ausgeführt werden kann.
+     */
+    @Test
+    fun testAdvanceResearchWithoutActionPoints() {
+
+        val rootService = RootService()
+        val faculty = setupGame(
+            rootService,
+            actionPoints = 0
+        )
+
+        val card = faculty.handCards[0]
+
+        assertThrows(
+            IllegalStateException::class.java
+        ) {
+            rootService.playerActionService.advanceResearch(card)
+        }
+
+        // Keine AP wurden verändert.
+        assertEquals(
+            0,
+            faculty.actionPoints
+        )
+
+        // Die Karte bleibt auf der Hand.
+        assertTrue(
+            faculty.handCards.contains(card)
+        )
+    }
+
+    /**
+     * Testet, dass eine Karte, die nicht auf der Hand liegt,
+     * nicht für Forschung vorantreiben verwendet werden kann.
+     */
+    @Test
+    fun testAdvanceResearchWithCardNotInHand() {
+
+        val rootService = RootService()
+        val faculty = setupGame(rootService)
+
+        val cardNotInHand = ResearchCard(
+            value = CardValue.ACE,
+            suit = CardSuit.HEARTS
+        )
+
+        assertThrows(
+            IllegalArgumentException::class.java
+        ) {
+            rootService.playerActionService.advanceResearch(cardNotInHand)
+        }
+
+        // AP wurden nicht verbraucht.
+        assertEquals(
+            2,
+            faculty.actionPoints
+        )
+    }
+
+    /**
+     * Testet, dass die Karte auf den Forschungsstapel
+     * mit der passenden Farbe gelegt wird.
+     */
+    @Test
+    fun testAdvanceResearchUsesCorrectResearchPile() {
+
+        val rootService = RootService()
+        val faculty = setupGame(rootService)
+
+        val card = ResearchCard(
+            value = CardValue.ACE,
+            suit = CardSuit.HEARTS
+        )
+
+        faculty.handCards.add(card)
+
+        rootService.playerActionService.advanceResearch(card)
+
+        val heartsPile = faculty.researchActivity
+            .getValue(CardSuit.HEARTS)
+
+        assertTrue(
+            heartsPile.peekAll().contains(card)
+        )
+
+        // Die Karte darf nicht mehr auf der Hand sein.
+        assertFalse(
+            faculty.handCards.contains(card)
+        )
+    }
 }

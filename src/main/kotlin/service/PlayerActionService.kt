@@ -78,4 +78,67 @@ class PlayerActionService(val rootService: RootService) : AbstractRefreshingServ
         faculty.actionPoints -= 1
         onAllRefreshables { refreshAfterAction() }
     }
+    /**
+     * ticket#23 Forschung vorantreiben.
+     *
+     * Costs 1 action point. The selected card is removed from the
+     * active player's hand and placed on the research pile matching
+     * its suit. Afterwards, one card is drawn from the draw stack
+     * and added to the central literature.
+     *
+     * @param researchCard the card selected from the player's hand
+     *
+     * @throws IllegalStateException if no game is running
+     * @throws IllegalStateException if the player has insufficient AP
+     * @throws IllegalArgumentException if the card is not in the player's hand
+     */
+    fun advanceResearch(researchCard: ResearchCard) {
+        val game = checkNotNull(rootService.currentGame) {
+            "Es läuft kein Spiel."
+        }
+
+        val faculty = game.faculties[game.facultyAtTurn]
+
+        // The action costs 1 AP.
+        check(faculty.actionPoints >= 1) {
+            "Nicht genug Aktionspunkte."
+        }
+
+        // The selected card must actually be in the player's hand.
+        require(faculty.handCards.any { it === researchCard }) {
+            "Die Karte befindet sich nicht auf der Hand des Spielers."
+        }
+
+        // Remove the card from the hand.
+        faculty.handCards.remove(researchCard)
+
+        // Put the card onto the research pile matching its suit.
+        faculty.researchActivity
+            .getValue(researchCard.suit)
+            .push(researchCard)
+
+        // Spend 1 action point.
+        faculty.actionPoints -= 1
+
+        /*
+         * Add one card from the draw stack to the central literature.
+         *
+         * The central literature can contain at most 6 cards.
+         * If it is already full, remove the oldest card first.
+         */
+        if (!game.drawStack.isEmpty()) {
+            if (game.centralLiterature.size >= 6) {
+                game.centralLiterature.removeAt(0)
+            }
+
+            game.centralLiterature.add(
+                game.drawStack.pop()
+            )
+        }
+
+        // Refresh the GUI.
+        onAllRefreshables {
+            refreshAfterAction()
+        }
+    }
 }
