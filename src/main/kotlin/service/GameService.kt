@@ -35,6 +35,17 @@ class GameService(private val rootService: RootService) : AbstractRefreshingServ
         rootService.currentGame = FacultyGame(faculties)
     }
 
+     /**
+      * Ermittelt die finale Platzierung (Rangliste) aller teilnehmenden Fakultäten
+      * basierend auf ihren erreichten Forschungspunkten.
+      *
+      * Die Spieler werden absteigend nach Punkten sortiert. Bei Punktegleichstand
+      * erhalten die entsprechenden Spieler exakt denselben Rang.
+      *
+      * @return Eine sortierte Liste aus Paaren bestehend aus der Platzierung (Rang)
+      *         und der zugehörigen Fakultät. Gibt eine leere Liste zurück, falls momentan
+      *         kein Spiel aktiv ist.
+      */
      fun determineWinners(): List<Pair<Int, Faculty>>{
          val aktuellesSpiel = rootService.currentGame ?: return emptyList()
          val alleSpieler = aktuellesSpiel.faculties
@@ -60,7 +71,12 @@ class GameService(private val rootService: RootService) : AbstractRefreshingServ
          return rangliste
      }
 
-     fun CalculateFinalScore () {
+     /**
+      * Berechnet die abschließende Wertung für alle Fakultäten am Ende des Spiels.
+      * Berücksichtigt dabei Mehrheiten in den Teilgebieten, breite Aufstellungen,
+      * Forschungsschwerpunkte sowie noch unpublizierte Karten auf den Forschungsstapeln.
+      */
+     fun calculateFinalScore () {
          val game= checkNotNull(rootService.currentGame)
 
          // jeden spieler durchgehen
@@ -91,7 +107,7 @@ class GameService(private val rootService: RootService) : AbstractRefreshingServ
 
                  }
 
-                 //falls ein spieler mehr als 8 karten in diesen Gebiet publiziert hat
+                 //falls ein spieler mindestens 8 karten in diesen Gebiet publiziert hat
                  if (myPublishedCount >= 8){
                      faculty.researchPoints += 4
                  }
@@ -116,7 +132,14 @@ class GameService(private val rootService: RootService) : AbstractRefreshingServ
              }
              faculty.researchPoints += unpublishedCardCount
          }
-         onAllRefreshables { refreshAfterAction() }
+
+         val sortedFaculties = game.faculties.sortedByDescending { it.researchPoints }
+
+         val rangliste: List<Pair<Int,Faculty>> = sortedFaculties.mapIndexed { index, faculty ->
+             Pair(index + 1, faculty)
+         }
+
+         onAllRefreshables { refreshAfterGameEnd(rangliste) }
      }
 
  }

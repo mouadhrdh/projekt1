@@ -78,12 +78,21 @@ class GameServiceTest {
 
 
 
+    /**
+     * Hilfsmethode zum Starten eines neuen Spiels mit einer variablen Anzahl an Spielern für die Wertungs-Tests.
+     *
+     * @param players Die Namen der teilnehmenden Spieler.
+     * @return Ein initialisiertes [RootService]-Objekt mit laufendem Spiel.
+     */
     private fun setupScoringGame(vararg players: String): RootService{
         val rootService = RootService()
         rootService.gameService.startNewGame(players.toList())
         return rootService
     }
 
+    /**
+     * Testet, ob unpublizierte Karten auf den Forschungsstapeln korrekt mit 1 Punkt pro Karte gezählt werden.
+     */
     @Test
     fun testStartedResearchPoints() {
         val rootService = setupScoringGame("Alice", "Bob")
@@ -93,11 +102,15 @@ class GameServiceTest {
         faculty.researchActivity[CardSuit.SPADES]!!.push(ResearchCard(CardValue.TWO, CardSuit.SPADES))
         faculty.researchActivity[CardSuit.SPADES]!!.push(ResearchCard(CardValue.THREE, CardSuit.SPADES))
 
-        rootService.gameService.CalculateFinalScore()
+        rootService.gameService.calculateFinalScore()
 
         assertEquals(3, faculty.researchPoints)
     }
 
+    /**
+     * Testet die Regel der "breiten Aufstellung" (+3 Punkte für Publikationen in allen 4 Teilgebieten)
+     * sowie die Mehrheiten-Berechnung.
+     */
     @Test
     fun testBroadPositioning() {
         val rootService = setupScoringGame("Alice", "Bob")
@@ -107,7 +120,7 @@ class GameServiceTest {
             faculty.publications.add(ResearchCard(CardValue.ACE, suit))
         }
 
-        rootService.gameService.CalculateFinalScore()
+        rootService.gameService.calculateFinalScore()
 
         //in alle 4 felder publiziert und am meisten in alle 4 publiziert 3 + 4 * 5 = 23
         assertEquals(23, faculty.researchPoints)
@@ -119,12 +132,15 @@ class GameServiceTest {
         faculty2.publications.add(ResearchCard(CardValue.ACE, CardSuit.HEARTS))
         faculty2.publications.add(ResearchCard(CardValue.ACE, CardSuit.DIAMONDS))
 
-        rootService2.gameService.CalculateFinalScore()
+        rootService2.gameService.calculateFinalScore()
 
         //nur in 3 gebiete am meisten publiziert
         assertEquals(15, faculty2.researchPoints)
     }
 
+    /**
+     * Testet den "Forschungsschwerpunkt" (Zusatzpunkte bei 8 oder mehr Karten in einem Gebiet).
+     */
     @Test
     fun testResearchFocus() {
         val rootService = setupScoringGame("Alice", "Bob")
@@ -133,12 +149,16 @@ class GameServiceTest {
         repeat(8) {
             faculty.publications.add(ResearchCard(CardValue.ACE, CardSuit.SPADES))
         }
-        rootService.gameService.CalculateFinalScore()
+        rootService.gameService.calculateFinalScore()
         // 4 punkte für 8 oder mehr karten
         // 5 punkte für erster platz in Spades
         assertEquals(9, faculty.researchPoints)
     }
 
+    /**
+     * Testet die Sichtbarkeits-Mehrheiten und den korrekten Umgang mit Gleichständen
+     * zwischen mehreren Spielern.
+     */
     @Test
     fun testVisibilityMajorityAndTies() {
         val rootService = setupScoringGame("Alice", "Bob", "Charlie")
@@ -154,7 +174,7 @@ class GameServiceTest {
 
         charlie.publications.add(ResearchCard(CardValue.ACE, CardSuit.HEARTS))
 
-        rootService.gameService.CalculateFinalScore()
+        rootService.gameService.calculateFinalScore()
 
         //beide teilen 1. platz und bekommen 5 punkte
         assertEquals(5, alice.researchPoints)
