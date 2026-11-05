@@ -1,5 +1,6 @@
 package service
 
+import entity.Faculty
 import entity.CardSuit
 import entity.CardValue
 import entity.ResearchCard
@@ -7,13 +8,23 @@ import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 
+/**
+ * Testklasse für den PlayerActionService.
+ * Testet die Aktion "Konkurrenz ausbremsen".
+ */
 class PlayerActionServiceTest {
-    // Erstellt ein neues Spiel mit zwei Fakultäten.
-    private fun setupGame(): RootService {
-        val rootService = RootService()
+
+    /** Startet ein Spiel, gibt dem Spieler am Zug 5 Handkarten und legt 5 Karten auf den Nachziehstapel. */
+    private fun setupGame(rootService: RootService, actionPoints: Int = 2): Faculty {
         rootService.gameService.startNewGame(listOf("Alice", "Bob"))
-        return rootService
+        val game = rootService.currentGame!!
+        val faculty = game.faculties[game.facultyAtTurn]
+        faculty.actionPoints = actionPoints
+        repeat(5) { faculty.handCards.add(ResearchCard(CardValue.TWO, CardSuit.CLUBS)) }
+        repeat(5) { game.drawStack.push(ResearchCard(CardValue.ACE, CardSuit.SPADES)) }
+        return faculty
     }
+
     /**
      * Testet den normalen, erfolgreichen Ablauf der Aktion
      * "Konkurrenz ausbremsen".
@@ -27,16 +38,13 @@ class PlayerActionServiceTest {
      */
     @Test
     fun testStopCompetitionSuccessfully() {
-        val rootService = setupGame()
+        val rootService = RootService()
+        val current = setupGame(rootService)
         val game = rootService.currentGame!!
 
-        // Ermittelt die aktive Fakultät und den Gegner.
-        val current = game.faculties[game.facultyAtTurn]
+        // Ermittelt den Gegner.
         val opponentIndex = (game.facultyAtTurn + 1) % game.faculties.size
         val opponent = game.faculties[opponentIndex]
-
-        // Gibt der aktiven Fakultät zwei Aktionspunkte.
-        current.actionPoints = 2
 
         // Legt eine Karte auf den Forschungsstapel des Gegners.
         val card = ResearchCard(CardValue.KING, CardSuit.HEARTS)
@@ -59,28 +67,20 @@ class PlayerActionServiceTest {
         // Prüft, ob die entfernte Karte auf dem Ablagestapel liegt.
         assertEquals(card, game.discardStack.pop())
     }
+
     /**
-    * Testet, dass "Konkurrenz ausbremsen" nicht ausgeführt werden kann,
-    * wenn die aktive Fakultät nicht genügend Aktionspunkte besitzt.
-    *
-    * Die Aktion kostet 2 Aktionspunkte. Da nur 1 Aktionspunkt vorhanden ist,
-    * muss eine IllegalStateException ausgelöst werden.
-    *
-    * Außerdem wird geprüft, dass sich der Spielzustand nicht verändert:
-    * - Der eine Aktionspunkt bleibt erhalten.
-    * - Die Karte bleibt auf dem Forschungsstapel.
-    */
+     * Testet, dass "Konkurrenz ausbremsen" nicht ausgeführt werden kann,
+     * wenn die aktive Fakultät nicht genügend Aktionspunkte besitzt.
+     */
     @Test
     fun testStopCompetitionWithoutEnoughActionPoints() {
-        val rootService = setupGame()
+        val rootService = RootService()
+        val current = setupGame(rootService, actionPoints = 1)
         val game = rootService.currentGame!!
 
-        val current = game.faculties[game.facultyAtTurn]
+        // Ermittelt den Gegner.
         val opponentIndex = (game.facultyAtTurn + 1) % game.faculties.size
         val opponent = game.faculties[opponentIndex]
-
-        // Eine Aktion mit nur einem Aktionspunkt muss fehlschlagen.
-        current.actionPoints = 1
 
         // Bereitet einen nicht leeren Forschungsstapel vor.
         val card = ResearchCard(CardValue.KING, CardSuit.HEARTS)
@@ -101,27 +101,20 @@ class PlayerActionServiceTest {
             opponent.researchActivity[CardSuit.HEARTS]!!.pop()
         )
     }
+
     /**
      * Testet, dass "Konkurrenz ausbremsen" nicht ausgeführt werden kann,
      * wenn der ausgewählte Forschungsstapel des Gegners leer ist.
-     *
-     * Obwohl die aktive Fakultät genügend Aktionspunkte besitzt,
-     * kann keine Karte entfernt werden. Deshalb muss eine
-     * IllegalStateException ausgelöst werden.
-     *
-     * Zusätzlich wird geprüft, dass die Aktionspunkte nicht verloren gehen,
-     * wenn die Aktion ungültig ist.
      */
     @Test
     fun testStopCompetitionWithEmptyStack() {
-        val rootService = setupGame()
+        val rootService = RootService()
+        val current = setupGame(rootService)
         val game = rootService.currentGame!!
 
-        val current = game.faculties[game.facultyAtTurn]
+        // Ermittelt den Gegner.
         val opponentIndex = (game.facultyAtTurn + 1) % game.faculties.size
         val opponent = game.faculties[opponentIndex]
-
-        current.actionPoints = 2
 
         // Leert den ausgewählten Forschungsstapel.
         while (!opponent.researchActivity[CardSuit.HEARTS]!!.isEmpty()) {
@@ -139,23 +132,16 @@ class PlayerActionServiceTest {
         // Bei einer ungültigen Aktion dürfen keine Punkte verloren gehen.
         assertEquals(2, current.actionPoints)
     }
+
     /**
      * Testet, dass eine Fakultät nicht ihre eigene Forschung
      * mit der Aktion "Konkurrenz ausbremsen" auswählen kann.
-     *
-     * Dafür wird als Ziel die aktuell aktive Fakultät übergeben.
-     * Die Aktion muss deshalb mit einer IllegalArgumentException fehlschlagen.
-     *
-     * Zusätzlich wird geprüft, dass keine Aktionspunkte verbraucht werden,
-     * weil die Aktion ungültig ist.
      */
     @Test
     fun testCannotStopSelf() {
-        val rootService = setupGame()
+        val rootService = RootService()
+        val current = setupGame(rootService)
         val game = rootService.currentGame!!
-
-        val current = game.faculties[game.facultyAtTurn]
-        current.actionPoints = 2
 
         // Die eigene Fakultät darf nicht als Gegner ausgewählt werden.
         assertThrows<IllegalArgumentException> {
@@ -166,6 +152,44 @@ class PlayerActionServiceTest {
         }
 
         // Prüft, dass keine Aktionspunkte abgezogen wurden.
+        assertEquals(2, current.actionPoints)
+    }
+
+    /**
+     * Testet, dass ein ungültiger Spielerindex abgelehnt wird.
+     *
+     * Sowohl ein negativer Index als auch ein Index außerhalb
+     * des gültigen Bereichs müssen eine IllegalArgumentException
+     * auslösen.
+     */
+    @Test
+    fun testInvalidPlayerIndex() {
+        val rootService = RootService()
+        val current = setupGame(rootService)
+        val game = rootService.currentGame!!
+
+        // Ein negativer Spielerindex ist ungültig.
+        assertThrows<IllegalArgumentException> {
+            rootService.playerActionService.stopCompetition(
+                -1,
+                CardSuit.HEARTS
+            )
+        }
+
+        // Prüft, dass keine Aktionspunkte abgezogen wurden.
+        assertEquals(2, current.actionPoints)
+
+        // Ein Index außerhalb des gültigen Bereichs ist ebenfalls ungültig.
+        val invalidIndex = game.faculties.size
+
+        assertThrows<IllegalArgumentException> {
+            rootService.playerActionService.stopCompetition(
+                invalidIndex,
+                CardSuit.HEARTS
+            )
+        }
+
+        // Auch hier dürfen keine Aktionspunkte abgezogen werden.
         assertEquals(2, current.actionPoints)
     }
 }

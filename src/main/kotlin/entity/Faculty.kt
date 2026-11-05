@@ -9,7 +9,7 @@ class Faculty(val name: String){
     var researchPoints : Int = 0
 
     var researchActivity : Map<CardSuit, Stack<ResearchCard>> =
-        CardSuit.values().associateWith { Stack<ResearchCard>() }
+        CardSuit.entries.associateWith { Stack<ResearchCard>() }
 
 
     val handCards : MutableList<ResearchCard> = mutableListOf()
