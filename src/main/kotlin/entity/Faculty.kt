@@ -18,8 +18,9 @@ class Faculty(val name : String) {
     /** durch Publikationen erzielte Forschungspunkte*/
     var researchPoints : Int = 0
 
-    var researchActivity: Map<CardSuit, Stack<ResearchCard>> =
-        CardSuit.entries.associateWith { Stack<ResearchCard>() }
+    /** die offenen Forschungsstapel jeder Fakultät*/
+    val researchActivity : Map<CardSuit, Stack<ResearchCard>> = CardSuit.entries.associateWith{ Stack<ResearchCard>() }
+
 
     /** Handkarten (max. 6)*/
     val handCards : MutableList<ResearchCard> = mutableListOf()
