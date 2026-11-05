@@ -47,8 +47,8 @@ object GameTableStateMapper {
                             ?.map { it.toFaceState() }
                             .orEmpty()
                     },
-                    publications = faculty.publications.map {
-                        it.toFaceState()
+                    publications = faculty.publications.flatMap { publication ->
+                        publication.map { it.toFaceState() }
                     }
                 )
             },
@@ -69,3 +69,4 @@ object GameTableStateMapper {
     private fun ResearchCard.toFaceState(): CardFaceState =
         CardFaceState(suit = suit, value = value)
 }
+
