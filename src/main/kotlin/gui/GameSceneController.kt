@@ -8,9 +8,9 @@ import service.RootService
 /**
  * Verbindet die Spielansicht [FacultyGameScene] mit den Services.
  *
- * Klicks auf Karten werden an den [RootService] weitergegeben, und nach
- * jeder Aktion wird der Spieltisch neu gezeichnet. Unterstützt werden
- * "Literatur nutzen" und "Strategie anpassen".
+ * Klicks auf Karten und der Button "Neue Idee gewinnen" werden an den [RootService]
+ * weitergegeben, und nach jeder Aktion wird der Spieltisch neu gezeichnet.
+ * Unterstützt werden "Literatur nutzen" und "Strategie anpassen".
  *
  * @property rootService Zugriff auf die Services und das laufende Spiel.
  * @property scene Die Spielansicht, die gesteuert wird.
@@ -24,7 +24,14 @@ class GameSceneController(
     private var drawnChoices: List<ResearchCard> = emptyList()
 
     init {
+        // Verbindet den Button "Neue Idee gewinnen" mit dem Service.
+        scene.onGainIdea = {
+            rootService.playerActionService.gainNewIdea()
+        }
+
+        // Verbindet Klicks auf Karten mit den Aktionen.
         scene.onTargetSelected = { action, target -> handleTarget(action, target) }
+
         rootService.addRefreshable(this)
     }
 

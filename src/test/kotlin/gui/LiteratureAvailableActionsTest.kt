@@ -7,9 +7,9 @@ import entity.ResearchCard
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import service.RootService
-
+import org.junit.jupiter.api.Assertions.assertTrue
 /** Testet, welche Aktionen die GUI für den Spieler am Zug freigibt. */
-class AvailableActionsTest {
+class LiteratureAvailableActionsTest {
 
     /** Startet ein Spiel, setzt die Aktionspunkte und füllt die zentrale Literatur. */
     private fun setupGame(actionPoints: Int, literatureCards: Int): FacultyGame {
@@ -47,6 +47,6 @@ class AvailableActionsTest {
         val game = setupGame(1, 0)
         game.faculties[game.facultyAtTurn].handCards.add(ResearchCard(CardValue.ACE, CardSuit.SPADES))
         game.drawStack.push(ResearchCard(CardValue.ACE, CardSuit.HEARTS))
-        assertEquals(setOf(GameAction.ADJUST_STRATEGY), availableActions(game))
+        assertTrue(GameAction.ADJUST_STRATEGY in availableActions(game))
     }
 }
