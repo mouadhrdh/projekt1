@@ -14,7 +14,17 @@ class PlayerActionServiceTest {
         rootService.gameService.startNewGame(listOf("Alice", "Bob"))
         return rootService
     }
-
+    /**
+     * Testet den normalen, erfolgreichen Ablauf der Aktion
+     * "Konkurrenz ausbremsen".
+     *
+     * Die aktive Fakultät hat 2 Aktionspunkte und der Gegner
+     * besitzt eine Karte auf dem ausgewählten Forschungsstapel.
+     * Die Aktion muss erfolgreich ausgeführt werden:
+     * - Beide Aktionspunkte werden verbraucht.
+     * - Die Karte wird vom Forschungsstapel entfernt.
+     * - Die entfernte Karte wird auf den Ablagestapel gelegt.
+     */
     @Test
     fun testStopCompetitionSuccessfully() {
         val rootService = setupGame()
@@ -49,7 +59,17 @@ class PlayerActionServiceTest {
         // Prüft, ob die entfernte Karte auf dem Ablagestapel liegt.
         assertEquals(card, game.discardStack.pop())
     }
-
+    /**
+    * Testet, dass "Konkurrenz ausbremsen" nicht ausgeführt werden kann,
+    * wenn die aktive Fakultät nicht genügend Aktionspunkte besitzt.
+    *
+    * Die Aktion kostet 2 Aktionspunkte. Da nur 1 Aktionspunkt vorhanden ist,
+    * muss eine IllegalStateException ausgelöst werden.
+    *
+    * Außerdem wird geprüft, dass sich der Spielzustand nicht verändert:
+    * - Der eine Aktionspunkt bleibt erhalten.
+    * - Die Karte bleibt auf dem Forschungsstapel.
+    */
     @Test
     fun testStopCompetitionWithoutEnoughActionPoints() {
         val rootService = setupGame()
@@ -81,7 +101,17 @@ class PlayerActionServiceTest {
             opponent.researchActivity[CardSuit.HEARTS]!!.pop()
         )
     }
-
+    /**
+     * Testet, dass "Konkurrenz ausbremsen" nicht ausgeführt werden kann,
+     * wenn der ausgewählte Forschungsstapel des Gegners leer ist.
+     *
+     * Obwohl die aktive Fakultät genügend Aktionspunkte besitzt,
+     * kann keine Karte entfernt werden. Deshalb muss eine
+     * IllegalStateException ausgelöst werden.
+     *
+     * Zusätzlich wird geprüft, dass die Aktionspunkte nicht verloren gehen,
+     * wenn die Aktion ungültig ist.
+     */
     @Test
     fun testStopCompetitionWithEmptyStack() {
         val rootService = setupGame()
@@ -109,7 +139,16 @@ class PlayerActionServiceTest {
         // Bei einer ungültigen Aktion dürfen keine Punkte verloren gehen.
         assertEquals(2, current.actionPoints)
     }
-
+    /**
+     * Testet, dass eine Fakultät nicht ihre eigene Forschung
+     * mit der Aktion "Konkurrenz ausbremsen" auswählen kann.
+     *
+     * Dafür wird als Ziel die aktuell aktive Fakultät übergeben.
+     * Die Aktion muss deshalb mit einer IllegalArgumentException fehlschlagen.
+     *
+     * Zusätzlich wird geprüft, dass keine Aktionspunkte verbraucht werden,
+     * weil die Aktion ungültig ist.
+     */
     @Test
     fun testCannotStopSelf() {
         val rootService = setupGame()

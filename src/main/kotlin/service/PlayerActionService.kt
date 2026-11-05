@@ -7,6 +7,10 @@ class PlayerActionService(val rootService: RootService) : AbstractRefreshingServ
      * Bremst die Forschung eines gegnerischen Fakultätsmitglieds aus.
      * Dafür werden zwei Aktionspunkte verbraucht und die oberste Karte
      * des ausgewählten Forschungsstapels auf den Ablagestapel gelegt.
+     * @param opponentIndex Index der gegnerischen Fakultät, deren Forschung
+     * ausgebremst werden soll.
+     * @param suit Kartensymbol des Forschungsstapels, von dem die oberste
+     * Karte entfernt werden soll
      */
     fun stopCompetition(opponentIndex: Int, suit: CardSuit) {
         // Prüft, ob gerade ein Spiel läuft.
