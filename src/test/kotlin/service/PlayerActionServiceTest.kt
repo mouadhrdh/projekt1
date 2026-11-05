@@ -320,6 +320,149 @@ class PlayerActionServiceTest {
 
         assertEquals(listOf("${faculty.name}: Literatur nutzen"), rootService.currentGame!!.log)
     }
+    /**
+     * Prüft, dass die Handkarte ausgespielt wird,
+     * eine Karte gezogen wird und 1 AP abgezogen wird.
+     */
+    @Test
+    fun testAdvanceResearchSuccessfully() {
+        val rootService = RootService()
+        val faculty = setupGame(rootService)
+        val game = rootService.currentGame!!
+
+        val handCard = faculty.handCards[0]
+        val initialDrawStackSize = game.drawStack.size
+        val initialLiteratureSize = game.centralLiterature.size
+        val initialResearchStackSize =
+            faculty.researchActivity[CardSuit.CLUBS]!!.size
+
+        rootService.playerActionService.advancedResearch(handCard)
+
+        assertEquals(1, faculty.actionPoints)
+        assertFalse(faculty.handCards.any { it === handCard })
+        assertEquals(
+            initialResearchStackSize + 1,
+            faculty.researchActivity[CardSuit.CLUBS]!!.size
+        )
+        assertEquals(initialDrawStackSize - 1, game.drawStack.size)
+        assertEquals(
+            minOf(initialLiteratureSize + 1, 6),
+            game.centralLiterature.size
+        )
+    }
+
+    /**
+     * Prüft, dass die Aktion ohne Aktionspunkte
+     * verhindert wird und nichts verändert.
+     */
+    @Test
+    fun testAdvanceResearchWithoutActionPoints() {
+        val rootService = RootService()
+        val faculty = setupGame(rootService, actionPoints = 0)
+        val game = rootService.currentGame!!
+
+        val handCard = faculty.handCards[0]
+        val initialHandSize = faculty.handCards.size
+        val initialDrawStackSize = game.drawStack.size
+        val initialResearchStackSize =
+            faculty.researchActivity[CardSuit.CLUBS]!!.size
+
+        assertThrows(IllegalStateException::class.java) {
+            rootService.playerActionService.advancedResearch(handCard)
+        }
+
+        assertEquals(0, faculty.actionPoints)
+        assertEquals(initialHandSize, faculty.handCards.size)
+        assertEquals(initialDrawStackSize, game.drawStack.size)
+        assertEquals(
+            initialResearchStackSize,
+            faculty.researchActivity[CardSuit.CLUBS]!!.size
+        )
+    }
+
+    /**
+     * Prüft, dass eine Karte, die nicht auf der Hand liegt,
+     * abgelehnt wird.
+     */
+    @Test
+    fun testAdvanceResearchWithForeignCard() {
+        val rootService = RootService()
+        val faculty = setupGame(rootService)
+        val game = rootService.currentGame!!
+
+        val foreignCard =
+            ResearchCard(CardValue.KING, CardSuit.HEARTS)
+
+        val initialHandSize = faculty.handCards.size
+        val initialDrawStackSize = game.drawStack.size
+
+        assertThrows(IllegalArgumentException::class.java) {
+            rootService.playerActionService.advancedResearch(foreignCard)
+        }
+
+        assertEquals(initialHandSize, faculty.handCards.size)
+        assertEquals(initialDrawStackSize, game.drawStack.size)
+        assertEquals(2, faculty.actionPoints)
+    }
+
+    /**
+     * Prüft, dass die Aktion bei leerem Nachziehstapel
+     * verhindert wird.
+     */
+    @Test
+    fun testAdvanceResearchWithEmptyDrawStack() {
+        val rootService = RootService()
+        val faculty = setupGame(rootService)
+        val game = rootService.currentGame!!
+
+        while (!game.drawStack.isEmpty()) {
+            game.drawStack.pop()
+        }
+
+        val handCard = faculty.handCards[0]
+        val initialHandSize = faculty.handCards.size
+        val initialResearchStackSize =
+            faculty.researchActivity[CardSuit.CLUBS]!!.size
+
+        assertThrows(IllegalStateException::class.java) {
+            rootService.playerActionService.advancedResearch(handCard)
+        }
+
+        assertEquals(initialHandSize, faculty.handCards.size)
+        assertEquals(
+            initialResearchStackSize,
+            faculty.researchActivity[CardSuit.CLUBS]!!.size
+        )
+        assertEquals(2, faculty.actionPoints)
+    }
+
+    /**
+     * Prüft, dass bei 6 Karten in der zentralen Literatur
+     * die älteste Karte entfernt und die neue hinzugefügt wird.
+     */
+    @Test
+    fun testAdvanceResearchWithFullCentralLiterature() {
+        val rootService = RootService()
+        val faculty = setupGame(rootService)
+        val game = rootService.currentGame!!
+
+        while (game.centralLiterature.size < 6) {
+            game.centralLiterature.add(
+                ResearchCard(CardValue.TWO, CardSuit.HEARTS)
+            )
+        }
+
+        val oldestCard = game.centralLiterature[0]
+        val handCard = faculty.handCards[0]
+        val initialLiteratureSize = game.centralLiterature.size
+
+        rootService.playerActionService.advancedResearch(handCard)
+
+        assertEquals(initialLiteratureSize, game.centralLiterature.size)
+        assertFalse(game.centralLiterature.any { it === oldestCard })
+        assertEquals(CardSuit.SPADES, game.centralLiterature.last().suit)
+    }
+
 
 
 

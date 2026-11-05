@@ -173,4 +173,78 @@ class PlayerActionService(val rootService: RootService) : AbstractRefreshingServ
         logAction(faculty, "Neue Idee gewinnen")
         onAllRefreshables { refreshAfterAction() }
     }
+    /**
+     * Führt die Aktion "Forschung vorantreiben" aus.
+     *
+     * Der Spieler legt eine Forschungskarte aus seiner Hand
+     * auf den passenden Forschungsstapel und zieht eine neue
+     * Karte für die zentrale Literatur.
+     *
+     * @param handCard Die Forschungskarte, die ausgespielt werden soll.
+     */
+    fun advancedResearch(handCard: ResearchCard) {
+
+        // Prüfen, ob ein Spiel läuft.
+        val game = checkNotNull(rootService.currentGame) {
+            "Es läuft kein Spiel."
+        }
+
+        // Aktuellen Spieler bestimmen.
+        val faculty: Faculty = game.faculties[game.facultyAtTurn]
+
+        // Prüfen, ob der Spieler noch Aktionspunkte hat.
+        check(faculty.actionPoints >= 1) {
+            "Nicht genügend Aktionspunkte."
+        }
+
+        // Prüfen, ob die Karte auf der Hand des Spielers ist.
+        require(faculty.handCards.contains(handCard)) {
+            "Die ausgewählte Karte befindet sich nicht auf der Hand."
+        }
+
+        // Forschungsstapel mit passendem Symbol finden.
+        val researchStack = faculty.researchActivity[handCard.suit]
+
+        requireNotNull(researchStack) {
+            "Für dieses Symbol existiert kein Forschungsstapel."
+        }
+
+        // Prüfen, ob noch Karten zum Nachziehen vorhanden sind.
+        // Diese Prüfung muss vor jeder Änderung des Spielzustands erfolgen.
+        check(!game.drawStack.isEmpty()) {
+            "Der Nachziehstapel ist leer."
+        }
+
+        // Karte aus der Hand entfernen.
+        faculty.handCards.remove(handCard)
+
+        // Karte auf den passenden Forschungsstapel legen.
+        researchStack.push(handCard)
+
+        // Eine neue Karte vom Nachziehstapel ziehen.
+        val newCard = game.drawStack.pop()
+
+        // Die zentrale Literatur soll höchstens sechs Karten enthalten.
+        if (game.centralLiterature.size >= 6) {
+            game.centralLiterature.removeAt(0)
+        }
+
+        // Neue Karte offen zur zentralen Literatur hinzufügen.
+        game.centralLiterature.add(newCard)
+
+        // Einen Aktionspunkt abziehen.
+        faculty.actionPoints--
+
+        // Aktion im Spielprotokoll speichern.
+        logAction(
+            faculty,
+            "Forschung vorantreiben"
+        )
+
+        // GUI über die Änderung des Spielzustands informieren.
+        onAllRefreshables {
+            refreshAfterAction()
+        }
+    }
+
 }
