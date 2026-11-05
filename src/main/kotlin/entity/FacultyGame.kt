@@ -22,7 +22,7 @@ class FacultyGame(val faculties : List<Faculty>, val drawStack : Stack<ResearchC
     val discardStack : Stack<ResearchCard> = Stack()
 
     /** Zentrale Literatur, älteste Karte steht vorne, die neueste am Ende*/
-    var centralLiterature : MutableList<ResearchCard> = mutableListOf()
+    val centralLiterature : MutableList<ResearchCard> = mutableListOf()
 
     /** Log aller Spielaktionen, ältester Eintrag zuerst*/
     val log : MutableList<String> = mutableListOf()

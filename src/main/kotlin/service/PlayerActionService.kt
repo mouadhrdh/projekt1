@@ -1,8 +1,7 @@
 package service
+
 import entity.Faculty
-
 import entity.ResearchCard
-
 
 /**
  * Service-Klasse für die Spielaktionen der Spieler.
@@ -10,24 +9,25 @@ import entity.ResearchCard
  * @property rootService Referenz auf den [RootService], der die aktuelle Spielinstanz verwaltet.
  */
 class PlayerActionService(val rootService: RootService) : AbstractRefreshingService() {
-    /**
-     * Logs an action performed by a faculty.
-     *
-     * @param faculty Faculty that performed the action.
-     * @param actionDescription Description of the performed action.
-     * @throws IllegalStateException if no game is running.
-     */
-    fun logAction(
-        faculty: Faculty,
-        actionDescription: String
-    ) {
-        val game = checkNotNull(rootService.currentGame) {
-            "Es läuft kein Spiel."
-        }
 
-        val entry = "${faculty.name}: $actionDescription"
-        game.log.add(entry)
+    /**
+     * Hängt eine ausgeführte Spielaktion an das Protokoll des laufenden Spiels an.
+     *
+     * Das Format lautet `Name: Beschreibung`; ältere Einträge bleiben unverändert
+     * vor dem neuen Eintrag stehen. Diese Methode verändert keine Karten,
+     * Aktionspunkte oder Zugreihenfolge und löst selbst keinen Refresh aus.
+     * Ausführende Aktionsmethoden protokollieren nach ihrer Zustandsänderung und
+     * vor dem anschließenden Refresh. Verdeckte Karten müssen dabei geheim bleiben.
+     *
+     * @param faculty Fakultät, die die beschriebene Aktion ausgeführt hat.
+     * @param actionDescription Beschreibung der bereits ausgeführten Aktion.
+     * @throws IllegalStateException wenn kein Spiel läuft.
+     */
+    fun logAction(faculty: Faculty, actionDescription: String) {
+        val game = checkNotNull(rootService.currentGame) { "Es läuft kein Spiel." }
+        game.log.add("${faculty.name}: $actionDescription")
     }
+
     /** Die gezogenen Karten (1 oder 2), von denen der Spieler bei "Strategie anpassen" eine behält. */
     private var drawnCards: List<ResearchCard> = emptyList()
 
@@ -38,6 +38,7 @@ class PlayerActionService(val rootService: RootService) : AbstractRefreshingServ
      * Liegt nur noch eine Karte auf dem Nachziehstapel, wird nur diese gezogen und
      * muss behalten werden. Danach muss [finishAdjustStrategy] aufgerufen werden.
      * Der Aktionspunkt wird erst am Ende der Spielaktion in [finishAdjustStrategy] abgezogen.
+     * Erst der erfolgreiche Abschluss wird als eine Aktion protokolliert.
      *
      * @param discardCard Handkarte, die abgeworfen wird
      * @return die gezogenen Karten (1 oder 2), aus denen eine behalten wird
@@ -74,6 +75,8 @@ class PlayerActionService(val rootService: RootService) : AbstractRefreshingServ
      *
      * Der Spieler behält eine der gezogenen Karten, die andere (falls vorhanden) wird
      * abgeworfen. Am Ende der Spielaktion wird 1 Aktionspunkt abgezogen.
+     * Der Abschluss wird genau einmal vor dem Refresh protokolliert; die
+     * Identität der behaltenen Handkarte wird dabei nicht veröffentlicht.
      *
      * @param keepCard die gezogene Karte, die behalten wird
      *
@@ -95,6 +98,47 @@ class PlayerActionService(val rootService: RootService) : AbstractRefreshingServ
 
         // Ende der Spielaktion: 1 Aktionspunkt abziehen und GUI aktualisieren.
         faculty.actionPoints -= 1
+        logAction(faculty, "Strategie anpassen")
+        onAllRefreshables { refreshAfterAction() }
+    }
+
+    /**
+     * Ticket #24: Gain a new idea.
+     *
+     * The current faculty draws one card from the draw stack.
+     * The action costs one action point.
+     * A successful action is logged before refreshing the view, without revealing
+     * the identity of the newly drawn private card.
+     *
+     * @throws IllegalStateException if no game is running,
+     * the faculty has insufficient action points,
+     * the hand is full, or the draw stack is empty.
+     */
+    fun gainNewIdea() {
+        val game = checkNotNull(rootService.currentGame) {
+            "No game is currently running."
+        }
+
+        val faculty = game.faculties[game.facultyAtTurn]
+
+        check(faculty.actionPoints >= 1) {
+            "Not enough action points."
+        }
+
+        check(faculty.handCards.size < 6) {
+            "Your hand is already full."
+        }
+
+        check(!game.drawStack.isEmpty()) {
+            "The draw pile is empty."
+        }
+
+        val newCard = game.drawStack.pop()
+
+        faculty.handCards.add(newCard)
+        faculty.actionPoints -= 1
+
+        logAction(faculty, "Neue Idee gewinnen")
         onAllRefreshables { refreshAfterAction() }
     }
 }
