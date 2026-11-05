@@ -1,5 +1,6 @@
 package service
 
+import entity.CardSuit
 import entity.Faculty
 import entity.FacultyGame
 
@@ -59,4 +60,67 @@ class GameService(private val rootService: RootService) : AbstractRefreshingServ
          return rangliste
      }
 
+     fun CalculateFinalScore () {
+         val game= checkNotNull(rootService.currentGame)
+
+         // jeden spieler durchgehen
+         for (faculty in game.faculties) {
+
+             // jeden Teilgebiet durchgehen
+             for (suit in CardSuit.values()) {
+
+                 //rausfinden, wie viele karten in diesen Gebiet er publiziert hat
+                 val myPublishedCount = faculty.publications.count { it.suit == suit }
+
+                 //rausfinden, wie viele Karten die anderen publiziert haben
+                 val allPublishedCounts = game.faculties
+                     .map { f -> f.publications.count { it.suit == suit } }
+                     .filter { it > 0 }
+
+                 val rankedCounts = allPublishedCounts.distinct().sortedDescending()
+
+                 // +5 punkte für am meisten publizierten karten und +2 für zweitmeisten
+                 if (myPublishedCount > 0) {
+                     if (rankedCounts.isNotEmpty() && myPublishedCount == rankedCounts[0]) {
+                         faculty.researchPoints += 5
+                     }
+                      else if (rankedCounts.size > 1 && myPublishedCount == rankedCounts[1]) {
+                         faculty.researchPoints += 2
+                      }
+
+
+                 }
+
+                 //falls ein spieler mehr als 8 karten in diesen Gebiet publiziert hat
+                 if (myPublishedCount >= 8){
+                     faculty.researchPoints += 4
+                 }
+             }
+
+             //falls der Spieler in alle Gebiete publiziert hat
+             val hasPublishedInAllSuits = CardSuit.values().all { suit ->
+                 faculty.publications.any { it.suit == suit }
+             }
+
+             if (hasPublishedInAllSuits) {
+                 faculty.researchPoints += 3
+             }
+
+             //falls der Spieler noch unpublizierte Karten hat
+             var unpublishedCardCount = 0
+             for (suit in CardSuit.values()) {
+                 val stack = faculty.researchActivity[suit]
+                 if (stack != null) {
+                     unpublishedCardCount += stack.size
+                 }
+             }
+             faculty.researchPoints += unpublishedCardCount
+         }
+         onAllRefreshables { refreshAfterAction() }
+     }
+
  }
+
+
+
+

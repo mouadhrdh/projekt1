@@ -1,5 +1,8 @@
 package service
 
+import entity.CardSuit
+import entity.CardValue
+import entity.ResearchCard
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 
@@ -72,4 +75,102 @@ class GameServiceTest {
 
         assertNull(rootService.currentGame)
     }
+
+
+
+    private fun setupScoringGame(vararg players: String): RootService{
+        val rootService = RootService()
+        rootService.gameService.startNewGame(players.toList())
+        return rootService
+    }
+
+    @Test
+    fun testStartedResearchPoints() {
+        val rootService = setupScoringGame("Alice", "Bob")
+        val faculty = rootService.currentGame!!.faculties[0]
+
+        faculty.researchActivity[CardSuit.SPADES]!!.push(ResearchCard(CardValue.ACE, CardSuit.SPADES))
+        faculty.researchActivity[CardSuit.SPADES]!!.push(ResearchCard(CardValue.TWO, CardSuit.SPADES))
+        faculty.researchActivity[CardSuit.SPADES]!!.push(ResearchCard(CardValue.THREE, CardSuit.SPADES))
+
+        rootService.gameService.CalculateFinalScore()
+
+        assertEquals(3, faculty.researchPoints)
+    }
+
+    @Test
+    fun testBroadPositioning() {
+        val rootService = setupScoringGame("Alice", "Bob")
+        val faculty = rootService.currentGame!!.faculties[0]
+
+        CardSuit.values().forEach { suit ->
+            faculty.publications.add(ResearchCard(CardValue.ACE, suit))
+        }
+
+        rootService.gameService.CalculateFinalScore()
+
+        //in alle 4 felder publiziert und am meisten in alle 4 publiziert 3 + 4 * 5 = 23
+        assertEquals(23, faculty.researchPoints)
+
+        //hier nur in 3
+        val rootService2 = setupScoringGame("Alice", "Bob")
+        val faculty2 = rootService2.currentGame!!.faculties[0]
+        faculty2.publications.add(ResearchCard(CardValue.ACE, CardSuit.SPADES))
+        faculty2.publications.add(ResearchCard(CardValue.ACE, CardSuit.HEARTS))
+        faculty2.publications.add(ResearchCard(CardValue.ACE, CardSuit.DIAMONDS))
+
+        rootService2.gameService.CalculateFinalScore()
+
+        //nur in 3 gebiete am meisten publiziert
+        assertEquals(15, faculty2.researchPoints)
+    }
+
+    @Test
+    fun testResearchFocus() {
+        val rootService = setupScoringGame("Alice", "Bob")
+        val faculty = rootService.currentGame!!.faculties[0]
+
+        repeat(8) {
+            faculty.publications.add(ResearchCard(CardValue.ACE, CardSuit.SPADES))
+        }
+        rootService.gameService.CalculateFinalScore()
+        // 4 punkte für 8 oder mehr karten
+        // 5 punkte für erster platz in Spades
+        assertEquals(9, faculty.researchPoints)
+    }
+
+    @Test
+    fun testVisibilityMajorityAndTies() {
+        val rootService = setupScoringGame("Alice", "Bob", "Charlie")
+        val game = rootService.currentGame!!
+        val alice = game.faculties[0]
+        val bob = game.faculties[1]
+        val charlie = game.faculties[2]
+
+        // Alice und Bob haben beide 4 karten in Spades publiziert, Charlie nur 3
+        repeat(4) { alice.publications.add(ResearchCard(CardValue.ACE, CardSuit.SPADES)) }
+        repeat(4) { bob.publications.add(ResearchCard(CardValue.ACE, CardSuit.SPADES)) }
+        repeat(3) { charlie.publications.add(ResearchCard(CardValue.ACE, CardSuit.SPADES)) }
+
+        charlie.publications.add(ResearchCard(CardValue.ACE, CardSuit.HEARTS))
+
+        rootService.gameService.CalculateFinalScore()
+
+        //beide teilen 1. platz und bekommen 5 punkte
+        assertEquals(5, alice.researchPoints)
+        assertEquals(5, bob.researchPoints)
+
+        //platz 2 in Spades und platz 1 in Hearts
+        assertEquals(7, charlie.researchPoints)
+    }
 }
+
+
+
+
+
+
+
+
+
+
