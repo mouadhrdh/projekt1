@@ -30,4 +30,5 @@ class GameSceneController(
             GameTableStateMapper.from(game, availableActions(game))
         )
     }
+
 }
