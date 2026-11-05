@@ -12,5 +12,9 @@ package service
  */
 interface Refreshable {
 
-   fun refreshAfterTurnChange() = Unit
+    /**
+     * Wird nach einer Spielaktion eines Spielers aufgerufen (z. B. Strategie anpassen),
+     * damit die GUI den neuen Spielstand anzeigen kann.
+     */
+    fun refreshAfterAction() = Unit
 }

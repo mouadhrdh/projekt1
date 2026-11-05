@@ -3,6 +3,7 @@ package entity
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
+/** Tests für das Enum CardSuit*/
 class CardSuitTest {
 
     /** Prüft, ob die einzelnen Enum-Werte die richtigen Symbole liefern*/
