@@ -82,6 +82,7 @@ class GameCardView(
     /** Whether the view has a four-pixel gold border and an eight-pixel lift. */
     var isSelected: Boolean = false
         set(value) {
+            if (field == value) return
             field = value
             renderSelection()
         }

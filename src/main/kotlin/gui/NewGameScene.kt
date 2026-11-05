@@ -16,7 +16,8 @@ import tools.aqua.bgw.visual.ColorVisual
  * Displays the player configuration screen.
  *
  * Players can choose two to four participants, enter their names,
- * change the manual order or request a random order.
+ * change the manual order or request a random order. Duplicate names
+ * are explained below the start button while the input is being edited.
  *
  * The application renders the decorative window background.
  * This scene forwards valid input through [onStartGame].
@@ -186,6 +187,16 @@ class NewGameScene : MenuScene(
         visual = buttonVisual("#FFC83D")
     )
 
+    /** Explains repeated active names without treating blank slots as duplicates. */
+    private val duplicateNameHint = Label(
+        posX = 405, posY = 738,
+        width = 600, height = 28,
+        text = "Die Spielernamen müssen unterschiedlich sein.",
+        font = uiFont(16, "#FFC0B8")
+    ).apply {
+        isVisible = false
+    }
+
     init {
         backgroundOpacity = 1.0
 
@@ -196,7 +207,8 @@ class NewGameScene : MenuScene(
             countLabel,
             shuffleCheckBox,
             orderHint,
-            startButton
+            startButton,
+            duplicateNameHint
         )
         addComponents(countButtons)
         addComponents(numberLabels)
@@ -297,7 +309,7 @@ class NewGameScene : MenuScene(
     }
 
     /**
-     * Updates selection colors, row visibility and button availability.
+     * Updates selection colors, row visibility, name feedback and button availability.
      *
      * Text-field contents are not rewritten while the user is typing.
      */
@@ -346,6 +358,7 @@ class NewGameScene : MenuScene(
                 if (downButtons[index].isDisabled) 0.3 else 1.0
         }
 
+        duplicateNameHint.isVisible = state.hasDuplicateActiveNames
         startButton.isDisabled = !state.canStart
         startButton.opacity =
             if (startButton.isDisabled) 0.45 else 1.0

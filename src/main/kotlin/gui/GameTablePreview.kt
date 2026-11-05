@@ -12,7 +12,12 @@ fun main() {
     GameTablePreviewApplication().show()
 }
 
-/** Displays the game table with sample display data and local selection feedback. */
+/**
+ * Exercises the production table with sample display data, independently of services.
+ *
+ * Preview callbacks only explain the clicked request; they never simulate a rule
+ * or change a game. This entry point is not used by the production MainKt.
+ */
 private class GameTablePreviewApplication : BoardGameApplication(
     "S02 – Spieltisch-Vorschau", width = 1440, height = 900
 ) {
@@ -21,22 +26,33 @@ private class GameTablePreviewApplication : BoardGameApplication(
         loadPreviewFonts()
         background = ColorVisual(Color("#172C2A"))
         val scene = FacultyGameScene()
-        scene.render(initialPreviewState())
+        val initialState = initialPreviewState()
+        scene.onGainIdea = {
+            scene.showActionError("Vorschau: Anfrage zum Ziehen einer Karte empfangen.")
+        }
+        scene.onTargetSelected = { action, _ ->
+            scene.showActionError("Vorschau: Auswahl für „${action.caption}“ empfangen.")
+        }
+        val ready = scene.prepareGameStart(initialState)
+        scene.onSceneShown = { ready() }
         showGameScene(scene)
     }
 
     /** Reports missing Figma exports before constructing image visuals. */
     private fun checkResources() {
         val imageNames = listOf(
-            "table-rim.png", "table-surface.png", "player-inactive.png",
-            "player-active.png", "card-back.png"
-        )
+            "player-inactive.png", "player-active.png", "card-back.png", "hand-back.svg",
+            "preparation-actions.svg"
+        ) + CardSuit.entries.flatMap { suit ->
+            val name = suit.name.lowercase()
+            CardValue.entries.map { value -> "card-faces/$name-${value.name.lowercase()}.svg" }
+        }
         val missing = imageNames.filter {
             javaClass.classLoader.getResource("images/$it") == null
         }
         require(missing.isEmpty()) {
             "Missing S02 images in src/main/resources/images: ${missing.joinToString()}. " +
-                "Export the five Figma layers listed in README_DE.md first."
+                "Install the GUI image resources, including hand-back.svg."
         }
     }
 
