@@ -81,7 +81,7 @@ internal fun publicationFont(
     size: Int,
     color: String = "#F8FFF9FF",
     weight: Font.FontWeight = Font.FontWeight.NORMAL
-) : Font = Font(size = size, color = Color(248, 255, 249), family = "Inter", fontWeight = weight)
+) : Font = Font(size = size, color = Color(color), family = "Inter", fontWeight = weight)
 
 /** Erzeugt eine abgerundete Füllung, bei anklickbaren Flächen mit Zeiger Cursor
  *

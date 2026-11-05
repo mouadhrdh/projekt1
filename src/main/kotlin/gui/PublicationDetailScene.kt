@@ -46,10 +46,10 @@ class PublicationDetailScene(
     }
 
     /** Verarbeitet einen Klick auf "Zur Übersicht".
-    *
-    * Der Klick-Handler der Schaltfläche ruft diese Funktion auf. Tests können sie direkt aufrufen,
-    * ohne ein Mausereignis zu erzeugen.
-    */
+     *
+     * Der Klick-Handler der Schaltfläche ruft diese Funktion auf. Tests können sie direkt aufrufen,
+     * ohne ein Mausereignis zu erzeugen.
+     */
     internal fun clickBackToOverview() {
         onBackToOverview?.invoke()
     }
@@ -113,7 +113,7 @@ class PublicationDetailScene(
         back.onMouseClicked = { clickBackToOverview() }
 
         val close = Button(
-           posX = PUBLICATION_PANEL_LEFT + PUBLICATION_PANEL_WIDTH - PublicationLayout.PANEL_MARGIN - 170,
+            posX = PUBLICATION_PANEL_LEFT + PUBLICATION_PANEL_WIDTH - PublicationLayout.PANEL_MARGIN - 170,
             posY = buttonTop,
             width = 170, height = 48,
             text = "Schließen",

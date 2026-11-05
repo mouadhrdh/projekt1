@@ -52,7 +52,7 @@ private class GameTablePreviewApplication : BoardGameApplication(
         }
         require(missing.isEmpty()) {
             "Missing S02 images in src/main/resources/images: ${missing.joinToString()}. " +
-                "Install the GUI image resources, including hand-back.svg."
+                    "Install the GUI image resources, including hand-back.svg."
         }
     }
 
