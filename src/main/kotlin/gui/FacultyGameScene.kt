@@ -327,6 +327,7 @@ class FacultyGameScene : BoardGameScene(
 
     /** Builds a frame off-screen and commits its complete root list once. */
     private fun renderFrame(state: GameTableState, beforeCommit: () -> Unit = {}) {
+        dismissPublicationNotice()
         tableState = state
         selection.reset()
         highlightedAction = null
