@@ -142,6 +142,10 @@ class PlayerActionServiceTest {
         }
     }
 
+    /**
+     * Testet, ob das Publizieren mit weniger als zwei Karten auf dem Forschungsstapel fehlschlägt.
+     * Es wird eine [IllegalStateException] erwartet, da mindestens 2 Karten benötigt werden.
+     */
     @Test
     fun testPublishResearchWithNotEnoughtCards() {
         val rootService = RootService()
@@ -157,6 +161,10 @@ class PlayerActionServiceTest {
         assertEquals("Der Forschungsstapel muss mindestens 2 Karten enthalten.", exception.message)
     }
 
+    /**
+     * Testet, ob das Publizieren mit unzureichenden Aktionspunkten (weniger als 2) blockiert wird.
+     * Es wird eine [IllegalStateException] erwartet.
+     */
     @Test
     fun testPublishResearschWithNotEnoughActionPoints() {
         val rootService = RootService()
@@ -173,6 +181,11 @@ class PlayerActionServiceTest {
         assertEquals("Nicht genug Aktionspunkte.", exception.message)
     }
 
+    /**
+     * Testet den erfolgreichen Ablauf einer Publikation inklusive Erstpublikations-Bonus.
+     * Überprüft den korrekten Abzug der Aktionspunkte, die korrekte Punkteberechnung (Basis + Bonus)
+     * und das physische Verschieben der Karten vom Forschungsstapel auf den Publikationsstapel.
+     */
     @Test
     fun testPublishReasearchFirstPublicationAndMoveCards() {
         val rootService = RootService()
@@ -195,6 +208,12 @@ class PlayerActionServiceTest {
         assertTrue(faculty.publications.contains(card1))
         assertTrue(faculty.publications.contains(card2))
     }
+
+    /**
+     * Testet eine Publikation, bei der der Erstpublikations-Bonus nicht gewährt wird,
+     * da ein gegnerischer Spieler bereits in demselben Teilgebiet publiziert hat.
+     * Überprüft, ob ausschließlich die korrekten Basispunkte vergeben werden.
+     */
     @Test
     fun testPublishResearchWithoutFirstPublicationBonus() {
         val rootService = RootService()
@@ -218,6 +237,10 @@ class PlayerActionServiceTest {
         assertEquals(3, faculty.publications.size)
     }
 
+    /**
+     * Testet die Publikation einer besonders großen Menge an Karten (hier 5),
+     * um den Fallback-Zweig (else) der Punkteberechnung auf die maximalen Basispunkte (9) zu überprüfen.
+     */
     @Test
     fun testPublishResearchWithFiveCards() {
         val rootService = RootService()

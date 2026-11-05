@@ -80,6 +80,14 @@ class PlayerActionService(val rootService: RootService) : AbstractRefreshingServ
         onAllRefreshables { refreshAfterAction() }
     }
 
+    /**
+     * Publiziert die Karten eines Forschungsstapels für die aktive Fakultät in einem bestimmten Teilgebiet.
+     * Überprüft die Voraussetzungen (Aktionspunkte und Kartenanzahl), verschiebt die Karten auf den
+     * Publikationsstapel, berechnet die Punkte inklusive eventuellem Erstpublikations-Bonus (+1) und zieht die Aktionspunkte ab.
+     *
+     * @param suit Die Farbe des Teilgebiets (CardSuit), dessen Forschungsstapel publiziert werden soll.
+     */
+
     fun publishResearch(suit: CardSuit){
         val game = checkNotNull(rootService.currentGame) { "Es läuft kein Spiel." }
         val faculty = game.faculties[game.facultyAtTurn]
