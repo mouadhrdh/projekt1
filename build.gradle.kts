@@ -44,3 +44,13 @@ dependencies {
 tasks.clean {
     delete.add("public")
 }
+
+
+/** Starts the S02 view preview independently of the production main function. */
+tasks.register<JavaExec>("previewGameTable") {
+    group = "application"
+    description = "Shows the S02 GUI preview without starting a game."
+    dependsOn(tasks.classes)
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass.set("gui.GameTablePreviewKt")
+}
