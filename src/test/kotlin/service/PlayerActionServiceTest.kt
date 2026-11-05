@@ -155,7 +155,7 @@ class PlayerActionServiceTest {
         val card = faculty.handCards[0]
 
         // Ausgangszustand speichern.
-        val initialHandSize = faculty.handCards.size
+        val initialHand = faculty.handCards.toList()
         val initialDrawStackSize = game.drawStack.size
 
         // Aktion ausführen.
@@ -169,13 +169,20 @@ class PlayerActionServiceTest {
 
         // Die Hand enthält jetzt eine Karte weniger.
         assertEquals(
-            initialHandSize - 1,
+            initialHand.size - 1,
             faculty.handCards.size
         )
 
         // Die Karte befindet sich nicht mehr auf der Hand.
         assertFalse(
             faculty.handCards.contains(card)
+        )
+
+        // Die anderen Karten der Hand sind unverändert geblieben.
+        val expectedHand = initialHand.filter { it != card }
+        assertEquals(
+            expectedHand,
+            faculty.handCards
         )
 
         // Die Karte wurde auf den Forschungsstapel

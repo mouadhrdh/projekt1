@@ -105,7 +105,7 @@ class PlayerActionService(val rootService: RootService) : AbstractRefreshingServ
         }
 
         // The selected card must actually be in the player's hand.
-        require(faculty.handCards.any { it === researchCard }) {
+        require(faculty.handCards.any { it == researchCard }) {
             "Die Karte befindet sich nicht auf der Hand des Spielers."
         }
 
