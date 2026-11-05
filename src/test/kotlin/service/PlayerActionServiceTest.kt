@@ -147,7 +147,7 @@ class PlayerActionServiceTest {
      * Es wird eine [IllegalStateException] erwartet, da mindestens 2 Karten benötigt werden.
      */
     @Test
-    fun testPublishResearchWithNotEnoughtCards() {
+    fun testPublishResearchWithNotEnoughCards() {
         val rootService = RootService()
         val faculty = setupGame(rootService)
         val suit = CardSuit.SPADES
@@ -166,7 +166,7 @@ class PlayerActionServiceTest {
      * Es wird eine [IllegalStateException] erwartet.
      */
     @Test
-    fun testPublishResearschWithNotEnoughActionPoints() {
+    fun testPublishResearshWithNotEnoughActionPoints() {
         val rootService = RootService()
         val faculty = setupGame(rootService, actionPoints = 1)
         val suit = CardSuit.SPADES
@@ -187,7 +187,7 @@ class PlayerActionServiceTest {
      * und das physische Verschieben der Karten vom Forschungsstapel auf den Publikationsstapel.
      */
     @Test
-    fun testPublishReasearchFirstPublicationAndMoveCards() {
+    fun testPublishResearchFirstPublicationAndMoveCards() {
         val rootService = RootService()
         val faculty = setupGame(rootService)
         faculty.researchPoints = 0
