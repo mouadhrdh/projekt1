@@ -42,4 +42,25 @@ class GameService(private val rootService: RootService) : AbstractRefreshingServ
         // Neues Spiel erzeugen und im RootService speichern.
         rootService.currentGame = FacultyGame(faculties)
     }
+
+    /**
+     * Ordnet die Fakultäten nach ihren bereits berechneten Forschungspunkten.
+     * Gleiche Punktzahlen erhalten denselben Rang. Die nächste unterschiedliche
+     * Punktzahl erhält den darauffolgenden Rang.
+     *
+     * @return Rang und Fakultät für jeden Spieler oder eine leere Liste ohne Spiel.
+     */
+    fun determineWinners(): List<Pair<Int, Faculty>> {
+        val game = rootService.currentGame ?: return emptyList()
+        val sortedFaculties = game.faculties.sortedByDescending { it.researchPoints }
+        var rank = 0
+        var previousPoints: Int? = null
+        return sortedFaculties.map { faculty ->
+            if (faculty.researchPoints != previousPoints) {
+                rank++
+                previousPoints = faculty.researchPoints
+            }
+            rank to faculty
+        }
+    }
 }

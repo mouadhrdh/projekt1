@@ -1,5 +1,7 @@
 package gui
 
+import entity.Faculty
+import service.Refreshable
 import service.RootService
 import tools.aqua.bgw.core.BoardGameApplication
 import tools.aqua.bgw.core.Color
@@ -18,7 +20,7 @@ class FacultyApplication : BoardGameApplication(
     "Exzellente Informatik-Forschung",
     width = 1440,
     height = 900
-) {
+), Refreshable {
 
     /** Shared access to the application services. */
     val rootService = RootService()
@@ -29,6 +31,11 @@ class FacultyApplication : BoardGameApplication(
     /** Table receiving actual display snapshots and host action callbacks. */
     val gameScene = FacultyGameScene()
 
+    private val gameoverScene = GameoverScene(
+        onNewGameClicked = { showMenuScene(startMenuScene) },
+        onQuitClicked = { exit() }
+    )
+
     /** Whether BGW has confirmed that the table is loaded in its frontend. */
     private var tableVisible = false
 
@@ -37,6 +44,7 @@ class FacultyApplication : BoardGameApplication(
 
     init {
         loadInterFonts()
+        rootService.addRefreshable(this)
 
         gameScene.onSceneShown = {
             tableVisible = true
@@ -52,6 +60,13 @@ class FacultyApplication : BoardGameApplication(
         )
 
         showMenuScene(startMenuScene)
+    }
+
+    /** Zeigt die vom Spielservice ermittelte Rangliste als Ergebnisansicht. */
+    override fun refreshAfterGameEnd(rangliste: List<Pair<Int, Faculty>>) {
+        pendingGameStart = null
+        gameoverScene.showWinners(rangliste)
+        showMenuScene(gameoverScene)
     }
 
     /**
