@@ -1,11 +1,9 @@
 package service
 
- src/test/kotlin/service/PlayerActionServiceTest.kt
 import entity.Faculty
 import entity.FacultyGame
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
-import org.junit.jupiter.api.Test
 
 import entity.CardSuit
 import entity.CardValue
@@ -144,7 +142,6 @@ class PlayerActionServiceTest {
 
         assertThrows(IllegalArgumentException::class.java) {
             rootService.playerActionService.finishAdjustStrategy(ResearchCard(CardValue.KING, CardSuit.HEARTS))
- src/test/kotlin/service/PlayerActionServiceTest.kt
         }
     }
 
