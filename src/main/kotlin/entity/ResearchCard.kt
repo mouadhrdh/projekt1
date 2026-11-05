@@ -1,9 +1,8 @@
 package entity
 
-/**
- * Eine Forschungskarte mit Wert und Farbe (Forschungsgebiet).
+/** Eine Karte des Spiels
+ * @property value Kartenwert
  *
- * @property value Wert der Karte
- * @property suit Farbe (Forschungsgebiet) der Karte
+ * @property suit Teilgebiet (Kartenfarbe)
  */
-class ResearchCard(val value: CardValue, val suit: CardSuit)
+class ResearchCard(val value : CardValue, val suit: CardSuit)

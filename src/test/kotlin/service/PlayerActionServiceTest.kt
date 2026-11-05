@@ -6,6 +6,7 @@ import entity.Faculty
 import entity.ResearchCard
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 
 /**
  * Testklasse für den PlayerActionService.
@@ -140,6 +141,7 @@ class PlayerActionServiceTest {
             rootService.playerActionService.finishAdjustStrategy(ResearchCard(CardValue.KING, CardSuit.HEARTS))
         }
     }
+
     /** Legt 6 Karten in die zentrale Literatur und gibt sie in dieser Reihenfolge zurück. */
     private fun fillLiterature(rootService: RootService): List<ResearchCard> {
         val cards = List(6) { ResearchCard(CardValue.values()[it], CardSuit.values()[it % 4]) }
@@ -206,4 +208,110 @@ class PlayerActionServiceTest {
 
         assertEquals(1, refreshCount)
     }
+
+
+
+    /**
+     * Tests that Neue Idee gewinnen successfully draws a card,
+     * adds it to the player's hand and costs one action point.
+     */
+    @Test
+    fun testGainNewIdeaSuccessfully() {
+        val rootService = RootService()
+        val faculty = setupGame(rootService, actionPoints = 1)
+
+        val game = rootService.currentGame!!
+
+        // Prepare an empty hand.
+        faculty.handCards.clear()
+
+        // Put a known card on top of the draw stack.
+        val card = ResearchCard(
+            CardValue.ACE,
+            CardSuit.SPADES
+        )
+        game.drawStack.push(card)
+
+        // Execute Neue Idee gewinnen.
+        rootService.playerActionService.gainNewIdea()
+
+        // One action point was spent.
+        assertEquals(0, faculty.actionPoints)
+
+        // The drawn card was added to the hand.
+        assertEquals(1, faculty.handCards.size)
+        assertTrue(faculty.handCards.contains(card))
+    }
+
+    /**
+     * Tests that Neue Idee gewinnen cannot be performed
+     * when the player has no action points.
+     */
+    @Test
+    fun testGainNewIdeaWithoutActionPoints() {
+        val rootService = RootService()
+        val faculty = setupGame(rootService, actionPoints = 0)
+
+        val game = rootService.currentGame!!
+
+        faculty.handCards.clear()
+
+        val card = ResearchCard(
+            CardValue.ACE,
+            CardSuit.SPADES
+        )
+        game.drawStack.push(card)
+
+        // The action should be rejected.
+        try {
+            rootService.playerActionService.gainNewIdea()
+        } catch (_: IllegalStateException) {
+            // Expected.
+        }
+
+        // No action point was available.
+        assertEquals(0, faculty.actionPoints)
+
+        // No card was added to the hand.
+        assertEquals(0, faculty.handCards.size)
+    }
+
+    /**
+     * Tests that Neue Idee gewinnen cannot be performed
+     * when the player's hand already contains six cards.
+     */
+    @Test
+    fun testGainNewIdeaWithFullHand() {
+        val rootService = RootService()
+        val faculty = setupGame(rootService, actionPoints = 1)
+
+        val game = rootService.currentGame!!
+
+        // The setup already creates five cards.
+        // Add one more card to reach the hand limit of six.
+        faculty.handCards.add(
+            ResearchCard(
+                CardValue.KING,
+                CardSuit.CLUBS
+            )
+        )
+
+        val handSizeBefore = faculty.handCards.size
+        val actionPointsBefore = faculty.actionPoints
+
+        try {
+            rootService.playerActionService.gainNewIdea()
+        } catch (_: IllegalStateException) {
+            // Expected.
+        }
+
+        // Nothing should have changed.
+        assertEquals(handSizeBefore, faculty.handCards.size)
+        assertEquals(actionPointsBefore, faculty.actionPoints)
+    }
+
+
+
+
+
 }
