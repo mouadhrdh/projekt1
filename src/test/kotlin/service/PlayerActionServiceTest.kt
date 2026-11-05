@@ -29,7 +29,7 @@ class PlayerActionServiceTest {
 
         assertEquals(
             listOf("Alice: Neue Idee gewinnen"),
-            game.actionLog
+            game.log
         )
     }
 
@@ -59,7 +59,7 @@ class PlayerActionServiceTest {
                 "Alice: Erste Aktion",
                 "Alice: Zweite Aktion"
             ),
-            game.actionLog
+            game.log
         )
     }
 

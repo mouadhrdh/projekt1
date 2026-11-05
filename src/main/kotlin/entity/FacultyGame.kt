@@ -14,10 +14,8 @@ class FacultyGame(val faculties : MutableList<Faculty>) {
 
     var centralLiterature : MutableList<ResearchCard> = mutableListOf()
 
-    /**
-     * Speichert die protokollierten Aktionen in chronologischer Reihenfolge.
-     */
-    val actionLog: MutableList<String> = mutableListOf()
+    /** Log aller Spielaktionen, ältester Eintrag zuerst*/
+    val log : MutableList<String> = mutableListOf()
 
     fun nextFaculty() : Unit {
 

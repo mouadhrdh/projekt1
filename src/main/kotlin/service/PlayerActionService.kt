@@ -18,6 +18,6 @@ class PlayerActionService(val rootService: RootService) : AbstractRefreshingServ
         }
 
         val entry = "${faculty.name}: $actionDescription"
-        game.actionLog.add(entry)
+        game.log.add(entry)
     }
 }
