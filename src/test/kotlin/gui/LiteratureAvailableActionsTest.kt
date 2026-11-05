@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test
 import service.RootService
 
 /** Testet, welche Aktionen die GUI für den Spieler am Zug freigibt. */
-class AvailableActionsTest {
+class LiteratureAvailableActionsTest {
 
     /** Startet ein Spiel, setzt die Aktionspunkte und füllt die zentrale Literatur. */
     private fun setupGame(actionPoints: Int, literatureCards: Int): FacultyGame {
