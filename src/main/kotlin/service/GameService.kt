@@ -32,4 +32,18 @@ class GameService(private val rootService: RootService) : AbstractRefreshingServ
         game.nextFaculty()
         startTurn()
     }
+
+    /**
+     * Startet einen neuen Spielzug für die aktuell aktive Fakultät.
+     *
+     * Setzt die Aktionspunkte der aktiven Fakultät zurück und informiert
+     * alle registrierten Refreshables darüber, dass sich der Spielzug geändert hat.
+     *
+     * @throws IllegalStateException wenn aktuell kein Spiel läuft.
+     */
+    fun startTurn() {
+        val game = checkNotNull(rootService.currentGame)
+        game.faculties[game.facultyAtTurn].resetActionPoints()
+        onAllRefreshables { refreshAfterTurnChange() }
+    }
 }
