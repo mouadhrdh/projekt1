@@ -13,7 +13,7 @@ class Faculty(val name: String) {
 
     val handCards : MutableList<ResearchCard> = mutableListOf()
 
-    var publications : MutableList<ResearchCard> = mutableListOf()
+    var publications : MutableList<List<ResearchCard>> = mutableListOf()
 
     fun resetActionPoints() : Unit { TODO()}
 

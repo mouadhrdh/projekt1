@@ -2,6 +2,7 @@ package service
 
 import entity.CardSuit
 import entity.ResearchCard
+import kotlin.collections.none
 
 /**
  * Service-Klasse für die Spielaktionen der Spieler.
@@ -101,7 +102,7 @@ class PlayerActionService(val rootService: RootService) : AbstractRefreshingServ
 
         //überprüfen, ob das die erste Publikation ist
         val isFirstPublication = game.faculties.none { otherFaculty ->
-            otherFaculty.publications.any { it.suit == suit }
+            otherFaculty.publications.flatten().any { it.suit == suit }
         }
 
         // Karten verschieben
@@ -112,7 +113,7 @@ class PlayerActionService(val rootService: RootService) : AbstractRefreshingServ
         while (researchStack.size > 0) {
             cardsToPublish.add(researchStack.pop())
         }
-        faculty.publications.addAll(cardsToPublish)
+        faculty.publications.add(cardsToPublish.toList())
 
         //punkte berechnen
         val basePoints = when (cardCount) {
