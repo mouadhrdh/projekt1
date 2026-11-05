@@ -26,7 +26,8 @@ class PlayerActionService(val rootService: RootService) : AbstractRefreshingServ
         }
 
         val entry = "${faculty.name}: $actionDescription"
-        game.actionLog.add(entry)
+        game.log.add(entry)
+    }
     /** Die gezogenen Karten (1 oder 2), von denen der Spieler bei "Strategie anpassen" eine behält. */
     private var drawnCards: List<ResearchCard> = emptyList()
 
