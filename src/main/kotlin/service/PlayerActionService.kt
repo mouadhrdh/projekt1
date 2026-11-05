@@ -78,4 +78,40 @@ class PlayerActionService(val rootService: RootService) : AbstractRefreshingServ
         faculty.actionPoints -= 1
         onAllRefreshables { refreshAfterAction() }
     }
+    /**
+     * Ticket #24: Gain a new idea.
+     *
+     * The current faculty draws one card from the draw stack.
+     * The action costs one action point.
+     *
+     * @throws IllegalStateException if no game is running,
+     * the faculty has insufficient action points,
+     * the hand is full, or the draw stack is empty.
+     */
+    fun gainNewIdea() {
+        val game = checkNotNull(rootService.currentGame) {
+            "No game is currently running."
+        }
+
+        val faculty = game.faculties[game.facultyAtTurn]
+
+        check(faculty.actionPoints >= 1) {
+            "Not enough action points."
+        }
+
+        check(faculty.handCards.size < 6) {
+            "Your hand is already full."
+        }
+
+        check(!game.drawStack.isEmpty()) {
+            "The draw pile is empty."
+        }
+
+        val newCard = game.drawStack.pop()
+
+        faculty.handCards.add(newCard)
+        faculty.actionPoints -= 1
+
+        onAllRefreshables { refreshAfterAction() }
+    }
 }
