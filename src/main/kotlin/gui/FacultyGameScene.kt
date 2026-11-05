@@ -79,7 +79,33 @@ class FacultyGameScene : BoardGameScene(
     private val actionWidgets = mutableMapOf<GameAction, ActionWidgets>()
 
     /** Buttons opening read-only publication views. */
-    private val publicationButtons = mutableListOf<Button>()
+    private val publicationButtons = mutableListOf<Pair<Button, Boolean>>()
+
+    /** Invalidates a previous notice timeout when it is replaced or dismissed. */
+    private var publicationNoticeVersion = 0
+
+    /** Native timeout belonging to the currently visible empty-pile notice. */
+    internal var publicationNoticeDelay: DelayAnimation? = null
+        private set
+
+    /** Read-only S05 notification, mounted without rebuilding the table on a click. */
+    private val emptyPublicationNotice = Pane<Label>(
+        posX = 260, posY = 360, width = 480, height = 120,
+        visual = fill("#BFAA89", 8)
+    ).apply {
+        isVisible = false
+        isDisabled = true
+        zIndex = 3000
+        add(
+            Label(
+                posX = 2, posY = 2, width = 476, height = 116,
+                text = "Leerer Stapel",
+                font = tableFont(32, "#12352B", Font.FontWeight.BOLD),
+                alignment = Alignment.CENTER,
+                visual = fill("#F7F1E3", 6)
+            ).apply { isDisabled = true }
+        )
+    }
 
     /** Optional turn-completion button belonging to the latest render. */
     private var nextButton: Button? = null
@@ -258,6 +284,47 @@ class FacultyGameScene : BoardGameScene(
         refreshSelectionStyles()
     }
 
+    /**
+     * Hides the empty-publication notice and invalidates its pending timeout.
+     *
+     * Call this when leaving the table. [FacultyApplication] and the preview
+     * already call it from their scene-hidden handlers. A new [render] or
+     * startup preparation also clears it. No game data, AP, action selection
+     * or other animation is changed.
+     */
+    fun dismissPublicationNotice() {
+        publicationNoticeVersion++
+        publicationNoticeDelay = null
+        if (emptyPublicationNotice.isVisible) emptyPublicationNotice.isVisible = false
+    }
+
+    /** Routes an existing public pile without submitting a game action. */
+    private fun requestPublications(playerIndex: Int) {
+        if (isStartingGame || waitingForRefresh) return
+        val player = tableState?.players?.getOrNull(playerIndex) ?: return
+        if (player.publications.all { it.isEmpty() }) {
+            showEmptyPublicationNotice()
+        } else {
+            val callback = onPublicationsRequested ?: return
+            dismissPublicationNotice()
+            callback(playerIndex, player.publications.map { it.toList() })
+        }
+    }
+
+    /** Shows S05 for three seconds; a repeated request starts a fresh timeout. */
+    private fun showEmptyPublicationNotice() {
+        publicationNoticeVersion++
+        val version = publicationNoticeVersion
+        if (!emptyPublicationNotice.isVisible) emptyPublicationNotice.isVisible = true
+        val timeout = DelayAnimation(3000).apply {
+            onFinished = {
+                if (version == publicationNoticeVersion) dismissPublicationNotice()
+            }
+        }
+        publicationNoticeDelay = timeout
+        if (!playAnimation(timeout)) dismissPublicationNotice()
+    }
+
     /** Builds a frame off-screen and commits its complete root list once. */
     private fun renderFrame(state: GameTableState, beforeCommit: () -> Unit = {}) {
         tableState = state
@@ -308,6 +375,7 @@ class FacultyGameScene : BoardGameScene(
                 nextButton = next
                 addFrameComponents(next)
             }
+            addFrameComponents(emptyPublicationNotice)
             beforeCommit()
             refreshSelectionStyles()
         } finally {
@@ -537,11 +605,9 @@ class FacultyGameScene : BoardGameScene(
                     publicationPosition.first, publicationPosition.second,
                     "Publ.", player.publications.flatten(), publication = true
                 ) {
-                    onPublicationsRequested?.invoke(
-                        playerIndex, player.publications.toList()
-                    )
+                    requestPublications(playerIndex)
                 }
-                publicationButtons += publication
+                publicationButtons += publication to player.publications.all { it.isEmpty() }
             }
 
             if (!active) {
@@ -613,15 +679,15 @@ class FacultyGameScene : BoardGameScene(
             Label(
                 posX = 365, posY = 774, width = 480, height = 18,
                 text = if (isStartingGame) "Handkarten werden verdeckt verteilt" else "Handkarten von " +
-                    state.players[state.currentPlayerIndex].name +
-                    " (" + state.handCards.size + "/6)",
+                        state.players[state.currentPlayerIndex].name +
+                        " (" + state.handCards.size + "/6)",
                 font = tableFont(14),
                 alignment = Alignment.TOP_LEFT
             )
         )
         if (isStartingGame) return
         val occupiedWidth = state.handCards.size * 64 +
-            (state.handCards.size - 1).coerceAtLeast(0) * 10
+                (state.handCards.size - 1).coerceAtLeast(0) * 10
         val firstX = 596.0 - occupiedWidth / 2.0
         state.handCards.forEachIndexed { index, card ->
             addTargetCard(firstX + index * 74, 797.0, card, GameTarget.Hand(index))
@@ -704,7 +770,7 @@ class FacultyGameScene : BoardGameScene(
         val state = tableState ?: return
         actionWidgets.forEach { (action, widgets) ->
             val enabled = !isStartingGame && !waitingForRefresh &&
-                action in state.availableActions && hasActionHandler(action)
+                    action in state.availableActions && hasActionHandler(action)
             val selected = action in state.availableActions && highlightedAction == action
             val style = ActionStyle(enabled, selected)
             if (widgets.style == style) return@forEach
@@ -744,9 +810,10 @@ class FacultyGameScene : BoardGameScene(
                 button.visual = fill(if (selected) "#FFC83D" else "#315E50", 6, true)
             }
         }
-        publicationButtons.forEach {
-            val disabled = onPublicationsRequested == null || isStartingGame || waitingForRefresh
-            if (it.isDisabled != disabled) it.isDisabled = disabled
+        publicationButtons.forEach { (button, isEmpty) ->
+            val disabled = (!isEmpty && onPublicationsRequested == null) ||
+                    isStartingGame || waitingForRefresh
+            if (button.isDisabled != disabled) button.isDisabled = disabled
         }
         nextButton?.let { button ->
             val disabled = onEndTurn == null || isStartingGame || waitingForRefresh
@@ -957,3 +1024,4 @@ class FacultyGameScene : BoardGameScene(
         )
     }
 }
+

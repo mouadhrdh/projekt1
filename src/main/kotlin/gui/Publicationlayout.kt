@@ -23,6 +23,12 @@ internal object PublicationLayout {
     /** Anzahl der Kacheln pro Zeile. */
     const val TILES_PER_ROW = 6
 
+    /** Maximal zwei Kachelzeilen halten das gesamte Panel innerhalb der Szene. */
+    const val ROWS_PER_PAGE = 2
+
+    /** Anzahl der Veröffentlichungen auf einer Seite. */
+    const val PUBLICATIONS_PER_PAGE = TILES_PER_ROW * ROWS_PER_PAGE
+
     /** Abstand vom oberen Rand des Panels bis zur ersten Kachelzeile. */
     const val GRID_TOP = 110
 
@@ -51,16 +57,20 @@ internal object PublicationLayout {
     const val CARD_AREA_PADDING = 20
 
     /**
-     * Berechnet die Anzahl der Kachelzeilen, mindestens eine.
+     * Berechnet die sichtbaren Kachelzeilen, mindestens eine und höchstens zwei.
      *
      * @param publicationCount Anzahl der Veröffentlichungen.
      * @return Anzahl der Zeilen.
      */
     fun rowCount(publicationCount: Int): Int =
-        max(1, (publicationCount + TILES_PER_ROW - 1) / TILES_PER_ROW)
+        max(1, min(ROWS_PER_PAGE, (publicationCount + TILES_PER_ROW - 1) / TILES_PER_ROW))
+
+    /** Anzahl der Seiten, auch für eine leere Übersicht mindestens eine. */
+    fun pageCount(publicationCount: Int): Int =
+        max(1, (publicationCount + PUBLICATIONS_PER_PAGE - 1) / PUBLICATIONS_PER_PAGE)
 
     /**
-     * Berechnet die Höhe des Übersichts-Panels, die mit der Anzahl der Zeilen wächst.
+     * Berechnet die Höhe des Übersichts-Panels für höchstens zwei sichtbare Zeilen.
      *
      * @param publicationCount Anzahl der Veröffentlichungen.
      * @return Höhe des Panels in virtuellen Koordinaten.
