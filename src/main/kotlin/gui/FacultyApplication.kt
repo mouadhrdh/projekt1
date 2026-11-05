@@ -29,6 +29,16 @@ class FacultyApplication : BoardGameApplication(
     /** Table receiving actual display snapshots and host action callbacks. */
     val gameScene = FacultyGameScene()
 
+    /**
+     * Connects research input and service refreshes to this application's table.
+     *
+     * The preview also uses this controller after supplying its sample game.
+     * Other GUI modules extend its action routing during team integration.
+     */
+    val gameSceneController = GameSceneController(
+        rootService, gameScene, displayState = { state -> showGameTable(state) }
+    )
+
     /** Whether BGW has confirmed that the table is loaded in its frontend. */
     private var tableVisible = false
 
@@ -42,7 +52,11 @@ class FacultyApplication : BoardGameApplication(
             tableVisible = true
             val start = pendingGameStart
             pendingGameStart = null
-            start?.invoke()
+            if (start != null) {
+                start()
+            } else {
+                gameScene.warmUpDrawAnimation()
+            }
         }
         gameScene.onSceneHidden = { tableVisible = false }
 

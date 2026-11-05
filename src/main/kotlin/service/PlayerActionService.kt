@@ -13,6 +13,15 @@ class PlayerActionService(val rootService: RootService) : AbstractRefreshingServ
     private var drawnCards: List<ResearchCard> = emptyList()
 
     /**
+     * Whether a strategy adjustment is waiting for its retained card.
+     *
+     * Other player actions must wait until [finishAdjustStrategy] completes.
+     * Reading this property does not change the game or notify refreshables.
+     */
+    val isAdjustingStrategy: Boolean
+        get() = drawnCards.isNotEmpty()
+
+    /**
      * Ticket #20: Strategie anpassen, Teil 1 (User Story 7).
      *
      * Wirft die ausgewählte Handkarte ab und zieht 2 Karten vom Nachziehstapel.
@@ -78,67 +87,56 @@ class PlayerActionService(val rootService: RootService) : AbstractRefreshingServ
         faculty.actionPoints -= 1
         onAllRefreshables { refreshAfterAction() }
     }
+
     /**
-     * ticket#23 Forschung vorantreiben.
+     * Advances the active player's research using one exact hand-card instance.
      *
-     * Costs 1 action point. The selected card is removed from the
-     * active player's hand and placed on the research pile matching
-     * its suit. Afterwards, one card is drawn from the draw stack
-     * and added to the central literature.
+     * The card is removed from the active hand and pushed onto the research
+     * pile matching its suit. The action consumes one AP. If the draw pile
+     * contains a card, its top card becomes the newest central literature.
+     * When the literature already has six cards, its oldest card is moved to
+     * the discard pile first. An empty draw pile does not prevent research;
+     * in that case the literature and discard pile remain unchanged.
      *
-     * @param researchCard the card selected from the player's hand
+     * All preconditions are checked before cards or AP change. Exactly one
+     * [Refreshable.refreshAfterAction] notification is sent to each registered
+     * refreshable after success; rejected requests send no notification.
      *
-     * @throws IllegalStateException if no game is running
-     * @throws IllegalStateException if the player has insufficient AP
-     * @throws IllegalArgumentException if the card is not in the player's hand
+     * @param researchCard The actual card instance held by the active player;
+     * a different instance with the same suit and value is not accepted.
+     * @throws IllegalStateException If no game is running, its active-player
+     * index is invalid, a strategy adjustment is pending, fewer than one AP
+     * remains, or the central literature already exceeds six cards.
+     * @throws IllegalArgumentException If [researchCard] does not belong to
+     * the active player's hand.
      */
     fun advanceResearch(researchCard: ResearchCard) {
-        val game = checkNotNull(rootService.currentGame) {
-            "Es läuft kein Spiel."
+        val game = checkNotNull(rootService.currentGame) { "Es läuft kein Spiel." }
+        val faculty = checkNotNull(game.faculties.getOrNull(game.facultyAtTurn)) {
+            "Der aktive Spieler ist ungültig."
         }
-
-        val faculty = game.faculties[game.facultyAtTurn]
-
-        // The action costs 1 AP.
-        check(faculty.actionPoints >= 1) {
-            "Nicht genug Aktionspunkte."
+        check(!isAdjustingStrategy) { "Schließe zuerst Strategie anpassen ab." }
+        check(faculty.actionPoints >= 1) { "Nicht genug Aktionspunkte." }
+        check(game.centralLiterature.size <= 6) {
+            "Die zentrale Literatur darf höchstens sechs Karten enthalten."
         }
-
-        // The selected card must actually be in the player's hand.
-        require(faculty.handCards.any { it === researchCard }) {
+        val handIndex = faculty.handCards.indexOfFirst { it === researchCard }
+        require(handIndex >= 0) {
             "Die Karte befindet sich nicht auf der Hand des Spielers."
         }
+        val researchPile = faculty.researchActivity.getValue(researchCard.suit)
 
-        // Remove the card from the hand.
-        faculty.handCards.remove(researchCard)
-
-        // Put the card onto the research pile matching its suit.
-        faculty.researchActivity
-            .getValue(researchCard.suit)
-            .push(researchCard)
-
-        // Spend 1 action point.
+        faculty.handCards.removeAt(handIndex)
+        researchPile.push(researchCard)
         faculty.actionPoints -= 1
 
-        /*
-         * Add one card from the draw stack to the central literature.
-         *
-         * The central literature can contain at most 6 cards.
-         * If it is already full, remove the oldest card first.
-         */
         if (!game.drawStack.isEmpty()) {
-            if (game.centralLiterature.size >= 6) {
-                game.centralLiterature.removeAt(0)
+            if (game.centralLiterature.size == 6) {
+                game.discardStack.push(game.centralLiterature.removeAt(0))
             }
-
-            game.centralLiterature.add(
-                game.drawStack.pop()
-            )
+            game.centralLiterature.add(game.drawStack.pop())
         }
 
-        // Refresh the GUI.
-        onAllRefreshables {
-            refreshAfterAction()
-        }
+        onAllRefreshables { refreshAfterAction() }
     }
 }
