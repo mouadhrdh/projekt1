@@ -20,6 +20,6 @@ interface Refreshable {
      */
     fun refreshAfterAction() = Unit
 
-
-    fun refreshAfterGameEnd(rangliste: List <Pair<Int, Faculty>>){}
+    /** Informiert die Oberfläche über die fertige Rangliste am Spielende. */
+    fun refreshAfterGameEnd(rangliste: List<Pair<Int, Faculty>>) = Unit
 }

@@ -72,6 +72,62 @@ class GameServiceTest {
 
         assertNull(rootService.currentGame)
     }
+    /**
+     * Ticket #15: Prüft, dass die gewünschte Reihenfolge beim Spielstart
+     * übernommen wird und die erste Fakultät am Zug ist.
+     */
+    @Test
+    fun testStartNewGameWithChosenOrder() {
+        val rootService = RootService()
+        rootService.gameService.startNewGame(
+            listOf("Alice", "Bob", "Charlie"),
+            listOf("Charlie", "Alice", "Bob")
+        )
+
+        val game = rootService.currentGame!!
+        assertEquals(listOf("Charlie", "Alice", "Bob"), game.faculties.map { it.name })
+        assertEquals(0, game.facultyAtTurn)
+    }
+
+    /**
+     * Ticket #15: Prüft, dass ohne Angabe einer Reihenfolge die Reihenfolge
+     * der Namensliste gilt.
+     */
+    @Test
+    fun testStartNewGameDefaultOrder() {
+        val rootService = RootService()
+        rootService.gameService.startNewGame(listOf("Alice", "Bob"))
+
+        val names = rootService.currentGame!!.faculties.map { it.name }
+        assertEquals(listOf("Alice", "Bob"), names)
+    }
+
+    /**
+     * Ticket #15: Prüft, dass in der Reihenfolge jeder Spieler genau einmal
+     * vorkommen muss und bei Fehlern kein Spiel entsteht.
+     */
+    @Test
+    fun testStartNewGameInvalidOrder() {
+        val rootService = RootService()
+        val players = listOf("Alice", "Bob", "Charlie")
+
+        // Ein Spieler fehlt in der Reihenfolge
+        assertThrows(IllegalArgumentException::class.java) {
+            rootService.gameService.startNewGame(players, listOf("Alice", "Bob"))
+        }
+
+        // Ein Spieler kommt doppelt vor
+        assertThrows(IllegalArgumentException::class.java) {
+            rootService.gameService.startNewGame(players, listOf("Alice", "Alice", "Bob"))
+        }
+
+        // Ein unbekannter Spieler steht in der Reihenfolge
+        assertThrows(IllegalArgumentException::class.java) {
+            rootService.gameService.startNewGame(players, listOf("Alice", "Bob", "Dave"))
+        }
+
+        assertNull(rootService.currentGame)
+    }
 
     /**
      * Hilfsmethode zum Starten eines neuen Spiels mit einer variablen Anzahl an Spielern.
@@ -139,8 +195,8 @@ class GameServiceTest {
 
         assertEquals(2, winners[2].first)
         assertEquals(5, winners[2].second.researchPoints)
-        assertEquals(2, winners[2].first)
-        assertEquals(5, winners[2].second.researchPoints)
+        assertEquals(2, winners[3].first)
+        assertEquals(5, winners[3].second.researchPoints)
     }
 
     /**
@@ -157,9 +213,3 @@ class GameServiceTest {
         assertTrue(winners.isEmpty())
     }
 }
-
-
-
-
-
-
