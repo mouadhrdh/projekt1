@@ -37,6 +37,7 @@ fun availableActions(game: FacultyGame, isAdjustingStrategy: Boolean = false): S
         faculty.handCards.isNotEmpty()
     ) {
         actions.add(GameAction.ADVANCE_RESEARCH)
+    }
 
     if (StopCompetitionHandler.isAvailable(game)) {
         actions.add(GameAction.STOP_COMPETITION)

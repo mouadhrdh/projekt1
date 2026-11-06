@@ -46,9 +46,6 @@ class FacultyApplication : BoardGameApplication(
         closeMenu = { hideMenuScene(0) }
     )
 
-    private val gameSceneController =
-        GameSceneController(rootService, gameScene, ::showGameTable)
-
     /** Whether BGW has confirmed that the table is loaded in its frontend. */
     private var tableVisible = false
 

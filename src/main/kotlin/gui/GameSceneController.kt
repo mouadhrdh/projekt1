@@ -18,8 +18,6 @@ class GameSceneController(
 
     private val displayState: (GameTableState) -> Unit = scene::render
 
-    private val onGameTableUpdated: (GameTableState) -> Unit = { scene.render(it) }
-
 ) : Refreshable {
 
     private var drawnChoices: List<ResearchCard> = emptyList()
@@ -65,12 +63,7 @@ class GameSceneController(
         } catch (error: IllegalStateException) {
             reportRejection(error)
 
-            action == GameAction.ADJUST_STRATEGY && target is GameTarget.Drawn ->
-                finishStrategy(target.index)
 
-            action == GameAction.STOP_COMPETITION -> {
-                stopCompetitionHandler.handle(target)
-            }
 
         }
     }
@@ -118,6 +111,9 @@ class GameSceneController(
                 else -> scene.showActionError(unsupported)
             }
 
+            GameAction.STOP_COMPETITION ->
+                stopCompetitionHandler.handle(requireNotNull(target) { unsupported })
+
             GameAction.ADVANCE_RESEARCH -> {
                 require(target is GameTarget.Hand) { "Wähle eine Handkarte für Forschung vorantreiben." }
                 val card = requireNotNull(selectedCard) {
@@ -145,7 +141,6 @@ class GameSceneController(
 
     /** Gibt nach einer Aktion den aktuellen Spielzustand an die Anzeige weiter. */
     override fun refreshAfterAction() {
-
         val game = currentGameForDisplay() ?: return
         displayState(
             GameTableStateMapper.from(
@@ -153,23 +148,6 @@ class GameSceneController(
                 availableActions(game, rootService.playerActionService.isAdjustingStrategy),
                 drawnChoices = drawnChoices
             )
-
-        render()
-    }
-
-    /** Zeichnet den aktuellen Spielzustand inklusive gezogener Karten. */
-    private fun render() {
-        val game = checkNotNull(rootService.currentGame) {
-            "Es läuft kein Spiel."
-        }
-
-        val state = GameTableStateMapper.from(
-            game,
-            availableActions(game),
-            drawnChoices = drawnChoices
-
         )
-
-        onGameTableUpdated(state)
     }
 }

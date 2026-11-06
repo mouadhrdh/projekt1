@@ -91,7 +91,7 @@ class ResearchTransitionTest {
 
         val active = after.players[0]
         val published = PlayerTableState(
-            active.name, active.handCount, active.research, listOf(before.handCards.first())
+            active.name, active.handCount, active.research, listOf(listOf(before.handCards.first()))
         )
         assertNull(ResearchTransition.from(before, changed(after) {
             players = listOf(published) + players.drop(1)
