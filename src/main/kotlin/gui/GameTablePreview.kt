@@ -53,7 +53,7 @@ private class GameTablePreviewApplication : BoardGameApplication(
         }
         require(missing.isEmpty()) {
             "Missing S02 images in src/main/resources/images: ${missing.joinToString()}. " +
-                "Install the GUI image resources, including hand-back.svg."
+                    "Install the GUI image resources, including hand-back.svg."
         }
     }
 
@@ -74,14 +74,55 @@ private class GameTablePreviewApplication : BoardGameApplication(
     }
 }
 
-/** Returns sample view data matching S02; no unfinished entity is constructed. */
+/**
+ * Returns sample view data matching S02; no unfinished entity is constructed.
+ */
 private fun initialPreviewState(): GameTableState {
-    val players = (1..4).map {
+    val players = listOf(
+        // Aktueller Spieler
         PlayerTableState(
-            name = "Spieler $it", handCount = 5,
-            research = emptyMap(), publications = emptyList()
+            name = "Spieler 1",
+            handCount = 5,
+            research = emptyMap(),
+            publications = emptyList()
+        ),
+
+        // Andere Spieler mit Forschungsstapeln
+        PlayerTableState(
+            name = "Spieler 2",
+            handCount = 5,
+            research = mapOf(
+                CardSuit.SPADES to listOf(
+                    CardFaceState(CardSuit.SPADES, CardValue.FIVE),
+                    CardFaceState(CardSuit.SPADES, CardValue.SEVEN)
+                ),
+                CardSuit.HEARTS to listOf(
+                    CardFaceState(CardSuit.HEARTS, CardValue.THREE)
+                )
+            ),
+            publications = emptyList()
+        ),
+
+        PlayerTableState(
+            name = "Spieler 3",
+            handCount = 5,
+            research = mapOf(
+                CardSuit.DIAMONDS to listOf(
+                    CardFaceState(CardSuit.DIAMONDS, CardValue.FOUR),
+                    CardFaceState(CardSuit.DIAMONDS, CardValue.EIGHT)
+                )
+            ),
+            publications = emptyList()
+        ),
+
+        PlayerTableState(
+            name = "Spieler 4",
+            handCount = 5,
+            research = emptyMap(),
+            publications = emptyList()
         )
-    }
+    )
+
     return GameTableState(
         players = players,
         currentPlayerIndex = 0,
@@ -100,11 +141,17 @@ private fun initialPreviewState(): GameTableState {
             CardFaceState(CardSuit.SPADES, CardValue.NINE),
             CardFaceState(CardSuit.HEARTS, CardValue.QUEEN)
         ),
-        drawCount = 26, discardCount = 0, discardTop = null,
-        actionPoints = 2, lastRound = false,
+        drawCount = 26,
+        discardCount = 0,
+        discardTop = null,
+        actionPoints = 2,
+        lastRound = false,
         availableActions = setOf(
-            GameAction.ADVANCE_RESEARCH, GameAction.GAIN_IDEA,
-            GameAction.ADJUST_STRATEGY, GameAction.USE_LITERATURE
+            GameAction.ADVANCE_RESEARCH,
+            GameAction.GAIN_IDEA,
+            GameAction.ADJUST_STRATEGY,
+            GameAction.USE_LITERATURE,
+            GameAction.STOP_COMPETITION
         )
     )
 }

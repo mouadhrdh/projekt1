@@ -140,7 +140,7 @@ class GuiContractTest {
         val centerY = researchCaption.posY + researchCaption.height / 2
         val research = scene.components.filterIsInstance<Button>().single {
             centerX >= it.posX && centerX <= it.posX + it.width &&
-                centerY >= it.posY && centerY <= it.posY + it.height
+                    centerY >= it.posY && centerY <= it.posY + it.height
         }
         val researchVisual = research.visual
         val card = componentTree(scene.components).filterIsInstance<GameCardView>().single {
@@ -296,7 +296,7 @@ class GuiContractTest {
         val layer = scene.components.first() as Pane<*>
         val settledBacks = layer.components.filterIsInstance<Label>().filter { back ->
             (back.visual as? ImageVisual)?.path == "images/hand-back.svg" &&
-                animatedLabels.none { it === back }
+                    animatedLabels.none { it === back }
         }
         assertTrue(animatedLabels.isNotEmpty())
         assertEquals(state.players.sumOf { it.handCount }, settledBacks.size)
@@ -387,7 +387,7 @@ class GuiContractTest {
         val centerY = caption.posY + caption.height / 2
         return scene.components.filterIsInstance<Button>().single {
             centerX >= it.posX && centerX <= it.posX + it.width &&
-                centerY >= it.posY && centerY <= it.posY + it.height
+                    centerY >= it.posY && centerY <= it.posY + it.height
         }
     }
 
@@ -442,3 +442,4 @@ class GuiContractTest {
         availableActions = GameAction.entries.toSet()
     )
 }
+

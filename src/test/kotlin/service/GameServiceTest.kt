@@ -1,5 +1,7 @@
 package service
-
+import entity.CardSuit
+import entity.CardValue
+import entity.ResearchCard
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 
@@ -211,5 +213,78 @@ class GameServiceTest {
         val winners = rootService.gameService.determineWinners()
 
         assertTrue(winners.isEmpty())
+    }
+        @Test
+    fun testStartedResearchPoints() {
+        val rootService = setupScoringGame("Alice", "Bob")
+        val faculty = rootService.currentGame!!.faculties[0]
+        val stack = faculty.researchActivity.getValue(CardSuit.SPADES)
+
+        stack.push(ResearchCard(CardValue.ACE, CardSuit.SPADES))
+        stack.push(ResearchCard(CardValue.TWO, CardSuit.SPADES))
+        stack.push(ResearchCard(CardValue.THREE, CardSuit.SPADES))
+
+        rootService.gameService.calculateFinalScore()
+
+        assertEquals(3, faculty.researchPoints)
+    }
+
+    @Test
+    fun testBroadPositioning() {
+        val rootService = setupScoringGame("Alice", "Bob")
+        val faculty = rootService.currentGame!!.faculties[0]
+        val opponent = rootService.currentGame!!.faculties[1]
+
+        CardSuit.entries.forEach { suit ->
+            faculty.publications.add(listOf(ResearchCard(CardValue.ACE, suit)))
+        }
+
+        rootService.gameService.calculateFinalScore()
+
+        assertEquals(23, faculty.researchPoints)
+        assertEquals(0, opponent.researchPoints)
+
+        val secondGame = setupScoringGame("Alice", "Bob")
+        val secondFaculty = secondGame.currentGame!!.faculties[0]
+        listOf(CardSuit.SPADES, CardSuit.HEARTS, CardSuit.DIAMONDS).forEach { suit ->
+            secondFaculty.publications.add(listOf(ResearchCard(CardValue.ACE, suit)))
+        }
+
+        secondGame.gameService.calculateFinalScore()
+
+        assertEquals(15, secondFaculty.researchPoints)
+    }
+
+    @Test
+    fun testResearchFocus() {
+        val rootService = setupScoringGame("Alice", "Bob")
+        val faculty = rootService.currentGame!!.faculties[0]
+        val cards = CardValue.entries.take(8).map { value ->
+            ResearchCard(value, CardSuit.SPADES)
+        }
+        faculty.publications.addAll(cards.chunked(4))
+
+        rootService.gameService.calculateFinalScore()
+
+        assertEquals(9, faculty.researchPoints)
+    }
+
+    @Test
+    fun testVisibilityMajorityAndTies() {
+        val rootService = setupScoringGame("Alice", "Bob", "Charlie")
+        val (alice, bob, charlie) = rootService.currentGame!!.faculties
+        val spades = CardValue.entries.map { value ->
+            ResearchCard(value, CardSuit.SPADES)
+        }
+        alice.publications.add(spades.take(4))
+        bob.publications.add(spades.drop(4).take(4))
+        charlie.publications.add(spades.drop(8).take(3))
+        charlie.publications.add(listOf(ResearchCard(CardValue.ACE, CardSuit.HEARTS)))
+
+        rootService.gameService.calculateFinalScore()
+
+        assertEquals(5, alice.researchPoints)
+        assertEquals(5, bob.researchPoints)
+        assertEquals(7, charlie.researchPoints)
     }
 }

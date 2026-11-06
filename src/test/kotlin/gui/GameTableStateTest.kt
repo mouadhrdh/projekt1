@@ -30,7 +30,7 @@ class GameTableStateTest {
         val research = mutableMapOf<CardSuit, List<CardFaceState>>(
             CardSuit.SPADES to pile
         )
-        val publications = mutableListOf(firstCard)
+        val publications = mutableListOf(listOf(firstCard))
         val player = PlayerTableState("Anna", 2, research, publications)
 
         pile.clear()
@@ -41,7 +41,7 @@ class GameTableStateTest {
         assertEquals(secondCard, player.research[CardSuit.SPADES]?.last())
         assertTrue(player.research[CardSuit.HEARTS].orEmpty().isEmpty())
         assertEquals(CardSuit.entries.toSet(), player.research.keys)
-        assertEquals(listOf(firstCard), player.publications)
+        assertEquals(listOf(listOf(firstCard)), player.publications)
     }
 
     @Test

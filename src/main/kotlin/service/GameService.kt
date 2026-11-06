@@ -1,5 +1,5 @@
 package service
-
+import entity.CardSuit
 import entity.Faculty
 import entity.FacultyGame
 
@@ -61,6 +61,43 @@ class GameService(private val rootService: RootService) : AbstractRefreshingServ
                 previousPoints = faculty.researchPoints
             }
             rank to faculty
+        }
+    }
+        /** Berechnet die zusätzlichen Forschungspunkte am Spielende. */
+    fun calculateFinalScore() {
+        val game = checkNotNull(rootService.currentGame)
+
+        for (faculty in game.faculties) {
+            val publishedCards = faculty.publications.flatten()
+
+            for (suit in CardSuit.entries) {
+                val myPublishedCount = publishedCards.count { it.suit == suit }
+                val rankedCounts = game.faculties
+                    .map { other ->
+                        other.publications.sumOf { group ->
+                            group.count { it.suit == suit }
+                        }
+                    }
+                    .filter { it > 0 }
+                    .distinct()
+                    .sortedDescending()
+
+                if (myPublishedCount == rankedCounts.firstOrNull()) {
+                    faculty.researchPoints += 5
+                } else if (myPublishedCount == rankedCounts.getOrNull(1)) {
+                    faculty.researchPoints += 2
+                }
+
+                if (myPublishedCount >= 8) {
+                    faculty.researchPoints += 4
+                }
+            }
+
+            if (CardSuit.entries.all { suit -> publishedCards.any { it.suit == suit } }) {
+                faculty.researchPoints += 3
+            }
+
+            faculty.researchPoints += faculty.researchActivity.values.sumOf { it.size }
         }
     }
 }

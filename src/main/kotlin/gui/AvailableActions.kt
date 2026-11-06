@@ -31,11 +31,16 @@ fun availableActions(game: FacultyGame, isAdjustingStrategy: Boolean = false): S
         actions.add(GameAction.ADJUST_STRATEGY)
     }
 
+
     if (!isAdjustingStrategy &&
         faculty.actionPoints >= 1 &&
         faculty.handCards.isNotEmpty()
     ) {
         actions.add(GameAction.ADVANCE_RESEARCH)
+
+    if (StopCompetitionHandler.isAvailable(game)) {
+        actions.add(GameAction.STOP_COMPETITION)
+
     }
 
     return actions

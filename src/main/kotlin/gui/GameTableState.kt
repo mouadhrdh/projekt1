@@ -84,7 +84,7 @@ class PlayerTableState(
     val name: String,
     val handCount: Int,
     research: Map<CardSuit, List<CardFaceState>> = emptyMap(),
-    publications: List<CardFaceState> = emptyList()
+    publications: List<List<CardFaceState>> = emptyList()
 ) {
     /** Copied research piles; the last element is the visible top card. */
     val research: Map<CardSuit, List<CardFaceState>> =
@@ -93,7 +93,8 @@ class PlayerTableState(
         }
 
     /** Copy of the supplied published cards. */
-    val publications: List<CardFaceState> = publications.toList()
+    val publications: List<List<CardFaceState>> =
+        publications.map { it.toList() }
 
     init {
         require(handCount in 0..6) {
