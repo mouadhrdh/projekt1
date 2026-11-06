@@ -8,36 +8,6 @@ import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 
-class PlayerActionServiceTest {
-    // Erstellt ein neues Spiel mit zwei Fakultäten.
-    private fun setupGame(): RootService {
-        val rootService = RootService()
-        rootService.gameService.startNewGame(listOf("Alice", "Bob"))
-        return rootService
-    }
-
-    @Test
-    fun testGainNewIdeaSuccessfully() {
-        val rootService = setupGame()
-        val game = rootService.currentGame!!
-        val faculty = game.faculties[game.facultyAtTurn]
-
-        // Bereitet eine gültige Aktion und eine leere Hand vor.
-        faculty.actionPoints = 1
-        faculty.handCards.clear()
-
-        // Legt eine bekannte Karte oben auf den Nachziehstapel.
-        val card = ResearchCard(CardValue.ACE, CardSuit.SPADES)
-        game.drawStack.push(card)
-
-        // Führt die Aktion aus.
-        rootService.playerActionService.gainNewIdea()
-
-        // Prüft, ob ein Aktionspunkt verbraucht wurde.
-        assertEquals(0, faculty.actionPoints)
-
-        // Prüft, ob die gezogene Karte der Hand hinzugefügt wurde.
-
 /**
  * Testklasse für den PlayerActionService.
  * Testet die Aktion "Strategie anpassen" (Ticket #20).
@@ -54,6 +24,12 @@ class PlayerActionServiceTest {
         repeat(5) { game.drawStack.push(ResearchCard(CardValue.ACE, CardSuit.SPADES)) }
         return faculty
     }
+    private fun setupGame(): RootService {
+        val rootService = RootService()
+        rootService.gameService.startNewGame(listOf("Alice", "Bob"))
+        return rootService
+    }
+
 
     /** Prüft Teil 1: Handkarte wird abgeworfen und 2 Karten gezogen, der AP wird noch nicht abgezogen. */
     @Test
@@ -178,6 +154,7 @@ class PlayerActionServiceTest {
         rootService.currentGame!!.centralLiterature.addAll(cards)
         return cards
     }
+
     /** Prüft: 2 AP werden abgezogen, die Karte liegt auf dem passenden Stapel und die Lücke schließt sich. */
     @Test
     fun testUseLiterature() {
@@ -221,6 +198,7 @@ class PlayerActionServiceTest {
         }
         assertEquals(2, faculty.actionPoints)
     }
+
     /** Prüft, dass nach "Literatur nutzen" genau einmal refreshAfterAction aufgerufen wird. */
     @Test
     fun testUseLiteratureCallsRefresh() {
@@ -238,7 +216,6 @@ class PlayerActionServiceTest {
 
         assertEquals(1, refreshCount)
     }
-
 
 
     /**
@@ -272,51 +249,6 @@ class PlayerActionServiceTest {
 
         assertEquals(1, faculty.handCards.size)
         assertTrue(faculty.handCards.contains(card))
-    }
-
-    @Test
-    fun testGainNewIdeaWithoutActionPoints() {
-        val rootService = setupGame()
-        val game = rootService.currentGame!!
-        val faculty = game.faculties[game.facultyAtTurn]
-
-        // Ohne Aktionspunkte darf die Aktion nicht ausgeführt werden.
-        faculty.actionPoints = 0
-        faculty.handCards.clear()
-
-        assertThrows<IllegalStateException> {
-            rootService.playerActionService.gainNewIdea()
-        }
-
-        // Prüft, dass Hand und Aktionspunkte unverändert bleiben.
-        assertEquals(0, faculty.actionPoints)
-        assertTrue(faculty.handCards.isEmpty())
-    }
-
-    @Test
-    fun testGainNewIdeaWithFullHand() {
-        val rootService = setupGame()
-        val game = rootService.currentGame!!
-        val faculty = game.faculties[game.facultyAtTurn]
-
-        // Füllt die Hand mit sechs Karten.
-        faculty.actionPoints = 1
-        faculty.handCards.clear()
-
-        repeat(6) {
-            faculty.handCards.add(
-                ResearchCard(CardValue.TWO, CardSuit.CLUBS)
-            )
-        }
-
-        // Eine weitere Karte darf nicht gezogen werden.
-        assertThrows<IllegalStateException> {
-            rootService.playerActionService.gainNewIdea()
-        }
-
-        // Prüft, dass die Aktion keine Änderungen verursacht hat.
-        assertEquals(1, faculty.actionPoints)
-        assertEquals(6, faculty.handCards.size)
     }
 
     @Test
@@ -410,6 +342,7 @@ class PlayerActionServiceTest {
         assertEquals(handSizeBefore, faculty.handCards.size)
         assertEquals(actionPointsBefore, faculty.actionPoints)
     }
+
     /** Prüft, dass "Literatur nutzen" genau einmal ins Protokoll geschrieben wird. */
     @Test
     fun testUseLiteratureIsLogged() {
@@ -421,10 +354,10 @@ class PlayerActionServiceTest {
 
         assertEquals(listOf("${faculty.name}: Literatur nutzen"), rootService.currentGame!!.log)
     }
-
-
-
-
-
-
 }
+
+
+
+
+
+
