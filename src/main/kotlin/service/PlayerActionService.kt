@@ -21,8 +21,6 @@ class PlayerActionService(val rootService: RootService) : AbstractRefreshingServ
      * @param suit Kartensymbol des Forschungsstapels, von dem die oberste
      * Karte entfernt werden soll
      */
-    val isAdjustingStrategy: Boolean
-        get() = drawnCards.isNotEmpty()
     fun stopCompetition(opponentIndex: Int, suit: CardSuit) {
         // Prüft, ob gerade ein Spiel läuft.
         val game = checkNotNull(rootService.currentGame) {
@@ -99,6 +97,11 @@ class PlayerActionService(val rootService: RootService) : AbstractRefreshingServ
 
     /** Die gezogenen Karten (1 oder 2), von denen der Spieler bei "Strategie anpassen" eine behält. */
     private var drawnCards: List<ResearchCard> = emptyList()
+
+    /** Ob die Kartenauswahl fuer Strategie anpassen noch offen ist. */
+    val isAdjustingStrategy: Boolean
+        get() = drawnCards.isNotEmpty()
+
 
     /**
      * Ticket #20: Strategie anpassen, Teil 1 (User Story 7).
@@ -258,33 +261,40 @@ class PlayerActionService(val rootService: RootService) : AbstractRefreshingServ
      * @throws IllegalArgumentException wenn die Karte nicht auf der aktiven Hand liegt.
      */
     fun advancedResearch(handCard: ResearchCard) {
-        val game = checkNotNull(rootService.currentGame) {
-            "Es läuft kein Spiel."
-        }
-        check(drawnCards.isEmpty()) {
-            "Schließe zuerst Strategie anpassen ab."
+        val game = checkNotNull(rootService.currentGame) { "Es läuft kein Spiel." }
+        val faculty = checkNotNull(game.faculties.getOrNull(game.facultyAtTurn)) {
+            "Der aktive Spieler ist ungültig."
         }
 
-        val faculty = game.faculties[game.facultyAtTurn]
-        check(faculty.actionPoints >= 1) {
-            "Nicht genügend Aktionspunkte."
-        }
-        require(handCard in faculty.handCards) {
-            "Die ausgewählte Karte befindet sich nicht auf der Hand."
+        check(!isAdjustingStrategy) { "Schließe zuerst Strategie anpassen ab." }
+        check(faculty.actionPoints >= 1) { "Nicht genug Aktionspunkte." }
+        check(game.centralLiterature.size <= 6) {
+            "Die zentrale Literatur darf höchstens sechs Karten enthalten."
         }
 
-        faculty.handCards.remove(handCard)
-        faculty.addResearch(handCard)
+        val handIndex = faculty.handCards.indexOfFirst { it === handCard }
+        require(handIndex >= 0) {
+            "Die Karte befindet sich nicht auf der Hand des Spielers."
+        }
+        val researchPile = faculty.researchActivity.getValue(handCard.suit)
+
+        faculty.handCards.removeAt(handIndex)
+        researchPile.push(handCard)
 
         if (!game.drawStack.isEmpty()) {
-            if (game.centralLiterature.size >= 6) {
+            if (game.centralLiterature.size == 6) {
                 game.discardStack.push(game.centralLiterature.removeAt(0))
             }
             game.centralLiterature.add(game.drawStack.pop())
         }
 
-        faculty.actionPoints--
+        faculty.actionPoints -= 1
         logAction(faculty, "Forschung vorantreiben")
         onAllRefreshables { refreshAfterAction() }
+    }
+
+    /** Führt „Forschung vorantreiben“ für die ausgewählte Handkarte aus. */
+    fun advanceResearch(researchCard: ResearchCard) {
+        advancedResearch(researchCard)
     }
 }

@@ -1,14 +1,20 @@
-// Lokaler Sichttest: Main.kt und die gemeinsame Anwendung bleiben unverändert.
+// Runs the research preview using the shared production application.
+// Optional: -PforschungCase=0..4; see researchPreviewGame KDoc for the cases.
 allprojects {
     plugins.withId('application') {
         tasks.register('previewForschung', JavaExec) {
             group = 'Anwendung'
-            description = 'Startet den isolierten GUI-Sichttest für Forschung vorantreiben.'
+            description = 'Startet den GUI-Sichttest für Forschung vorantreiben.'
             dependsOn 'classes'
             classpath = sourceSets.main.runtimeClasspath
             mainClass = 'gui.IbrahimResearchPreview'
             standardInput = System.in
 
+            jvmArgs '--add-exports=java.desktop/sun.awt=ALL-UNNAMED'
+            if (System.getProperty('os.name').toLowerCase().contains('mac')) {
+                jvmArgs '--add-exports=java.desktop/sun.lwawt=ALL-UNNAMED',
+                    '--add-exports=java.desktop/sun.lwawt.macosx=ALL-UNNAMED'
+            }
             if (project.hasProperty('forschungCase')) {
                 args project.property('forschungCase').toString()
             }

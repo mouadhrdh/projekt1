@@ -31,6 +31,9 @@ class FacultyApplication : BoardGameApplication(
     /** Table receiving actual display snapshots and host action callbacks. */
     val gameScene = FacultyGameScene()
 
+    /** Verbindet die Spielansicht mit den gemeinsamen Services. */
+    val gameSceneController: GameSceneController
+
     private val gameoverScene = GameoverScene(
         onNewGameClicked = { showMenuScene(startMenuScene) },
         onQuitClicked = { exit() }
@@ -50,7 +53,11 @@ class FacultyApplication : BoardGameApplication(
             tableVisible = true
             val start = pendingGameStart
             pendingGameStart = null
-            start?.invoke()
+            if (start != null) {
+                start()
+            } else {
+                gameScene.warmUpDrawAnimation()
+            }
         }
         gameScene.onSceneHidden = {
             tableVisible = false
@@ -63,7 +70,9 @@ class FacultyApplication : BoardGameApplication(
         )
 
         showMenuScene(startMenuScene)
-        GameSceneController(rootService, gameScene)
+        gameSceneController = GameSceneController(
+            rootService, gameScene, displayState = { state -> showGameTable(state) }
+        )
     }
 
     /** Zeigt die vom Spielservice ermittelte Rangliste als Ergebnisansicht. */
