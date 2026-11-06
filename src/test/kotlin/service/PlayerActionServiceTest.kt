@@ -1,8 +1,10 @@
 package service
 
+
 import entity.CardSuit
 import entity.CardValue
 import entity.Faculty
+
 import entity.ResearchCard
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
@@ -10,7 +12,11 @@ import org.junit.jupiter.api.assertThrows
 
 /**
  * Testklasse für den PlayerActionService.
+<<<<<<< src/test/kotlin/service/PlayerActionServiceTest.kt
+ * Testet die Aktion "Konkurrenz ausbremsen".
+=======
  * Testet die Aktion "Strategie anpassen" (Ticket #20).
+>>>>>>> src/test/kotlin/service/PlayerActionServiceTest.kt
  */
 class PlayerActionServiceTest {
 
@@ -24,6 +30,177 @@ class PlayerActionServiceTest {
         repeat(5) { game.drawStack.push(ResearchCard(CardValue.ACE, CardSuit.SPADES)) }
         return faculty
     }
+
+
+    /**
+     * Testet den normalen, erfolgreichen Ablauf der Aktion
+     * "Konkurrenz ausbremsen".
+     *
+     * Die aktive Fakultät hat 2 Aktionspunkte und der Gegner
+     * besitzt eine Karte auf dem ausgewählten Forschungsstapel.
+     * Die Aktion muss erfolgreich ausgeführt werden:
+     * - Beide Aktionspunkte werden verbraucht.
+     * - Die Karte wird vom Forschungsstapel entfernt.
+     * - Die entfernte Karte wird auf den Ablagestapel gelegt.
+     */
+    @Test
+    fun testStopCompetitionSuccessfully() {
+        val rootService = RootService()
+        val current = setupGame(rootService)
+        val game = rootService.currentGame!!
+
+        // Ermittelt den Gegner.
+        val opponentIndex = (game.facultyAtTurn + 1) % game.faculties.size
+        val opponent = game.faculties[opponentIndex]
+
+        // Legt eine Karte auf den Forschungsstapel des Gegners.
+        val card = ResearchCard(CardValue.KING, CardSuit.HEARTS)
+        opponent.researchActivity[CardSuit.HEARTS]!!.push(card)
+
+        // Führt die Aktion aus.
+        rootService.playerActionService.stopCompetition(
+            opponentIndex,
+            CardSuit.HEARTS
+        )
+
+        // Prüft, ob die Aktionspunkte korrekt reduziert wurden.
+        assertEquals(0, current.actionPoints)
+
+        // Prüft, ob die Karte aus dem Forschungsstapel entfernt wurde.
+        assertTrue(
+            opponent.researchActivity[CardSuit.HEARTS]!!.isEmpty()
+        )
+
+        // Prüft, ob die entfernte Karte auf dem Ablagestapel liegt.
+        assertEquals(card, game.discardStack.pop())
+    }
+
+    /**
+     * Testet, dass "Konkurrenz ausbremsen" nicht ausgeführt werden kann,
+     * wenn die aktive Fakultät nicht genügend Aktionspunkte besitzt.
+     */
+    @Test
+    fun testStopCompetitionWithoutEnoughActionPoints() {
+        val rootService = RootService()
+        val current = setupGame(rootService, actionPoints = 1)
+        val game = rootService.currentGame!!
+
+        // Ermittelt den Gegner.
+        val opponentIndex = (game.facultyAtTurn + 1) % game.faculties.size
+        val opponent = game.faculties[opponentIndex]
+
+        // Bereitet einen nicht leeren Forschungsstapel vor.
+        val card = ResearchCard(CardValue.KING, CardSuit.HEARTS)
+        opponent.researchActivity[CardSuit.HEARTS]!!.push(card)
+
+        // Erwartet eine Ausnahme wegen zu weniger Aktionspunkte.
+        assertThrows<IllegalStateException> {
+            rootService.playerActionService.stopCompetition(
+                opponentIndex,
+                CardSuit.HEARTS
+            )
+        }
+
+        // Stellt sicher, dass der Spielzustand unverändert bleibt.
+        assertEquals(1, current.actionPoints)
+        assertEquals(
+            card,
+            opponent.researchActivity[CardSuit.HEARTS]!!.pop()
+        )
+    }
+
+    /**
+     * Testet, dass "Konkurrenz ausbremsen" nicht ausgeführt werden kann,
+     * wenn der ausgewählte Forschungsstapel des Gegners leer ist.
+     */
+    @Test
+    fun testStopCompetitionWithEmptyStack() {
+        val rootService = RootService()
+        val current = setupGame(rootService)
+        val game = rootService.currentGame!!
+
+        // Ermittelt den Gegner.
+        val opponentIndex = (game.facultyAtTurn + 1) % game.faculties.size
+        val opponent = game.faculties[opponentIndex]
+
+        // Leert den ausgewählten Forschungsstapel.
+        while (!opponent.researchActivity[CardSuit.HEARTS]!!.isEmpty()) {
+            opponent.researchActivity[CardSuit.HEARTS]!!.pop()
+        }
+
+        // Erwartet eine Ausnahme, weil keine Karte entfernt werden kann.
+        assertThrows<IllegalStateException> {
+            rootService.playerActionService.stopCompetition(
+                opponentIndex,
+                CardSuit.HEARTS
+            )
+        }
+
+        // Bei einer ungültigen Aktion dürfen keine Punkte verloren gehen.
+        assertEquals(2, current.actionPoints)
+    }
+
+    /**
+     * Testet, dass eine Fakultät nicht ihre eigene Forschung
+     * mit der Aktion "Konkurrenz ausbremsen" auswählen kann.
+     */
+    @Test
+    fun testCannotStopSelf() {
+        val rootService = RootService()
+        val current = setupGame(rootService)
+        val game = rootService.currentGame!!
+
+        // Die eigene Fakultät darf nicht als Gegner ausgewählt werden.
+        assertThrows<IllegalArgumentException> {
+            rootService.playerActionService.stopCompetition(
+                game.facultyAtTurn,
+                CardSuit.HEARTS
+            )
+        }
+
+        // Prüft, dass keine Aktionspunkte abgezogen wurden.
+        assertEquals(2, current.actionPoints)
+    }
+
+    /**
+     * Testet, dass ein ungültiger Spielerindex abgelehnt wird.
+     *
+     * Sowohl ein negativer Index als auch ein Index außerhalb
+     * des gültigen Bereichs müssen eine IllegalArgumentException
+     * auslösen.
+     */
+    @Test
+    fun testInvalidPlayerIndex() {
+        val rootService = RootService()
+        val current = setupGame(rootService)
+        val game = rootService.currentGame!!
+
+        // Ein negativer Spielerindex ist ungültig.
+        assertThrows<IllegalArgumentException> {
+            rootService.playerActionService.stopCompetition(
+                -1,
+                CardSuit.HEARTS
+            )
+        }
+
+        // Prüft, dass keine Aktionspunkte abgezogen wurden.
+        assertEquals(2, current.actionPoints)
+
+        // Ein Index außerhalb des gültigen Bereichs ist ebenfalls ungültig.
+        val invalidIndex = game.faculties.size
+
+        assertThrows<IllegalArgumentException> {
+            rootService.playerActionService.stopCompetition(
+                invalidIndex,
+                CardSuit.HEARTS
+            )
+        }
+
+        // Auch hier dürfen keine Aktionspunkte abgezogen werden.
+        assertEquals(2, current.actionPoints)
+    }
+
+
     private fun setupGame(): RootService {
         val rootService = RootService()
         rootService.gameService.startNewGame(listOf("Alice", "Bob"))
@@ -354,7 +531,204 @@ class PlayerActionServiceTest {
 
         assertEquals(listOf("${faculty.name}: Literatur nutzen"), rootService.currentGame!!.log)
     }
+    /**
+     * Prüft, dass die Handkarte ausgespielt wird,
+     * eine Karte gezogen wird und 1 AP abgezogen wird.
+     */
+    @Test
+    fun testAdvanceResearchSuccessfully() {
+        val rootService = RootService()
+        val faculty = setupGame(rootService)
+        val game = rootService.currentGame!!
+
+        val handCard = faculty.handCards[0]
+        val initialDrawStackSize = game.drawStack.size
+        val initialLiteratureSize = game.centralLiterature.size
+        val initialResearchStackSize =
+            faculty.researchActivity[CardSuit.CLUBS]!!.size
+
+        rootService.playerActionService.advancedResearch(handCard)
+
+        assertEquals(1, faculty.actionPoints)
+        assertFalse(faculty.handCards.any { it === handCard })
+        assertEquals(
+            initialResearchStackSize + 1,
+            faculty.researchActivity[CardSuit.CLUBS]!!.size
+        )
+        assertEquals(initialDrawStackSize - 1, game.drawStack.size)
+        assertEquals(
+            minOf(initialLiteratureSize + 1, 6),
+            game.centralLiterature.size
+        )
+    }
+
+    /**
+     * Prüft, dass die Aktion ohne Aktionspunkte
+     * verhindert wird und nichts verändert.
+     */
+    @Test
+    fun testAdvanceResearchWithoutActionPoints() {
+        val rootService = RootService()
+        val faculty = setupGame(rootService, actionPoints = 0)
+        val game = rootService.currentGame!!
+
+        val handCard = faculty.handCards[0]
+        val initialHandSize = faculty.handCards.size
+        val initialDrawStackSize = game.drawStack.size
+        val initialResearchStackSize =
+            faculty.researchActivity[CardSuit.CLUBS]!!.size
+
+        assertThrows(IllegalStateException::class.java) {
+            rootService.playerActionService.advancedResearch(handCard)
+        }
+
+        assertEquals(0, faculty.actionPoints)
+        assertEquals(initialHandSize, faculty.handCards.size)
+        assertEquals(initialDrawStackSize, game.drawStack.size)
+        assertEquals(
+            initialResearchStackSize,
+            faculty.researchActivity[CardSuit.CLUBS]!!.size
+        )
+    }
+
+    /**
+     * Prüft, dass eine Karte, die nicht auf der Hand liegt,
+     * abgelehnt wird.
+     */
+    @Test
+    fun testAdvanceResearchWithForeignCard() {
+        val rootService = RootService()
+        val faculty = setupGame(rootService)
+        val game = rootService.currentGame!!
+
+        val foreignCard =
+            ResearchCard(CardValue.KING, CardSuit.HEARTS)
+
+        val initialHandSize = faculty.handCards.size
+        val initialDrawStackSize = game.drawStack.size
+
+        assertThrows(IllegalArgumentException::class.java) {
+            rootService.playerActionService.advancedResearch(foreignCard)
+        }
+
+        assertEquals(initialHandSize, faculty.handCards.size)
+        assertEquals(initialDrawStackSize, game.drawStack.size)
+        assertEquals(2, faculty.actionPoints)
+    }
+
+    /** Prüft, dass Forschung bei leerem Nachziehstapel auch ohne Nachziehen möglich ist. */
+    @Test
+    fun testAdvanceResearchWithEmptyDrawStack() {
+        val rootService = RootService()
+        val faculty = setupGame(rootService)
+        val game = rootService.currentGame!!
+        while (!game.drawStack.isEmpty()) {
+            game.drawStack.pop()
+        }
+        val literatureBefore = fillLiterature(rootService)
+        game.discardStack.push(ResearchCard(CardValue.KING, CardSuit.HEARTS))
+        val discardBefore = game.discardStack.peekAll().toList()
+        val handCard = faculty.handCards[0]
+        val initialHandSize = faculty.handCards.size
+        val researchStack = faculty.researchActivity.getValue(handCard.suit)
+        val initialResearchStackSize = researchStack.size
+        val logsAtRefresh = mutableListOf<List<String>>()
+        rootService.playerActionService.addRefreshable(object : Refreshable {
+            override fun refreshAfterAction() {
+                logsAtRefresh += game.log.toList()
+            }
+        })
+
+        rootService.playerActionService.advancedResearch(handCard)
+
+        assertEquals(initialHandSize - 1, faculty.handCards.size)
+        assertFalse(faculty.handCards.any { it === handCard })
+        assertEquals(initialResearchStackSize + 1, researchStack.size)
+        assertSame(handCard, researchStack.peek())
+        assertEquals(1, faculty.actionPoints)
+        assertTrue(game.drawStack.isEmpty())
+        assertEquals(literatureBefore, game.centralLiterature)
+        assertEquals(discardBefore, game.discardStack.peekAll())
+        val expectedLog = listOf("${faculty.name}: Forschung vorantreiben")
+        assertEquals(expectedLog, game.log)
+        assertEquals(listOf(expectedLog), logsAtRefresh)
+    }
+
+    /**
+     * Prüft, dass bei 6 Karten in der zentralen Literatur
+     * die älteste Karte entfernt und die neue hinzugefügt wird.
+     */
+    @Test
+    fun testAdvanceResearchWithFullCentralLiterature() {
+        val rootService = RootService()
+        val faculty = setupGame(rootService)
+        val game = rootService.currentGame!!
+
+        val literatureBefore = fillLiterature(rootService)
+        val oldestCard = literatureBefore.first()
+        val drawnCard = game.drawStack.peek()
+        val handCard = faculty.handCards[0]
+        val initialDiscardSize = game.discardStack.size
+
+        rootService.playerActionService.advancedResearch(handCard)
+
+        assertEquals(initialDiscardSize + 1, game.discardStack.size)
+        assertSame(oldestCard, game.discardStack.peek())
+        val expectedLiterature = literatureBefore.drop(1) + drawnCard
+        assertEquals(expectedLiterature.size, game.centralLiterature.size)
+        expectedLiterature.forEachIndexed { index, card ->
+            assertSame(card, game.centralLiterature[index])
+        }
+    }
+
+    /** Verhindert eine zweite Aktion, solange der letzte AP für die Strategie benötigt wird. */
+    @Test
+    fun testAdvanceResearchWhileAdjustStrategyIsPending() {
+        val rootService = RootService()
+        val faculty = setupGame(rootService, actionPoints = 1)
+        val game = rootService.currentGame!!
+        val service = rootService.playerActionService
+        fillLiterature(rootService)
+        var refreshCount = 0
+        service.addRefreshable(object : Refreshable {
+            override fun refreshAfterAction() {
+                refreshCount++
+            }
+        })
+        val strategyCards = service.startAdjustStrategy(faculty.handCards.first())
+        val handBefore = faculty.handCards.toList()
+        val researchStack = faculty.researchActivity.getValue(handBefore.first().suit)
+        val researchBefore = researchStack.peekAll().toList()
+        val drawBefore = game.drawStack.peekAll().toList()
+        val discardBefore = game.discardStack.peekAll().toList()
+        val literatureBefore = game.centralLiterature.toList()
+        val logBefore = game.log.toList()
+        assertEquals(1, faculty.actionPoints)
+        assertTrue(drawBefore.isNotEmpty())
+
+        assertThrows(IllegalStateException::class.java) {
+            service.advancedResearch(handBefore.first())
+        }
+
+        assertEquals(1, faculty.actionPoints)
+        assertEquals(handBefore, faculty.handCards)
+        assertEquals(researchBefore, researchStack.peekAll())
+        assertEquals(drawBefore, game.drawStack.peekAll())
+        assertEquals(discardBefore, game.discardStack.peekAll())
+        assertEquals(literatureBefore, game.centralLiterature)
+        assertEquals(logBefore, game.log)
+        assertEquals(1, refreshCount)
+
+        service.finishAdjustStrategy(strategyCards.first())
+
+        assertEquals(0, faculty.actionPoints)
+        assertSame(strategyCards.first(), faculty.handCards.last())
+        assertEquals(logBefore + "${faculty.name}: Strategie anpassen", game.log)
+        assertEquals(2, refreshCount)
+    }
+
 }
+
 
 
 
