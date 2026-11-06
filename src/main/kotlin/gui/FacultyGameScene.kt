@@ -510,15 +510,21 @@ class FacultyGameScene : BoardGameScene(
     /** Cancels stale presentation callbacks when a newer host snapshot arrives. */
     private fun cancelCardPresentation() {
         presentationVersion++
+
         val wasPlaying = dealAnimationRunning || drawAnimationRunning
+
         dealAnimationRunning = false
         drawAnimationRunning = false
         isStartingGame = false
         isDrawingCard = false
+
         preparedStartAnimation = null
         preparedDrawAnimation = null
         preparedDrawWarmup = null
-        if (wasPlaying) stopAllAnimations()
+
+        if (wasPlaying) {
+            stopAllAnimations()
+        }
     }
 
     /** Only presents a completed service update; it never draws or spends AP. */
@@ -543,11 +549,12 @@ class FacultyGameScene : BoardGameScene(
 
     /** Animates only leaf artwork while keeping all table and hand components mounted. */
     private fun animateCardDraw(after: GameTableState) {
-        cancelCardPresentation()
+        presentationVersion++
+        drawAnimationRunning = false
+        preparedDrawWarmup = null
+        stopAllAnimations()
+
         val version = presentationVersion
-        isDrawingCard = true
-        waitingForRefresh = false
-        highlightedAction = null
         selection.reset()
         val hand = requireNotNull(handLayer)
         val layer = requireNotNull(animationLayer)

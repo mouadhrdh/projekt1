@@ -21,6 +21,8 @@ class PlayerActionService(val rootService: RootService) : AbstractRefreshingServ
      * @param suit Kartensymbol des Forschungsstapels, von dem die oberste
      * Karte entfernt werden soll
      */
+    val isAdjustingStrategy: Boolean
+        get() = drawnCards.isNotEmpty()
     fun stopCompetition(opponentIndex: Int, suit: CardSuit) {
         // Prüft, ob gerade ein Spiel läuft.
         val game = checkNotNull(rootService.currentGame) {

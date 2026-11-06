@@ -63,6 +63,7 @@ class FacultyApplication : BoardGameApplication(
         )
 
         showMenuScene(startMenuScene)
+        GameSceneController(rootService, gameScene)
     }
 
     /** Zeigt die vom Spielservice ermittelte Rangliste als Ergebnisansicht. */

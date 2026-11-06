@@ -49,9 +49,21 @@ class GameSceneController(
 
             action == GameAction.ADJUST_STRATEGY && target is GameTarget.Drawn ->
                 finishStrategy(target.index)
+
+            action == GameAction.ADVANCE_RESEARCH && target is GameTarget.Hand -> {
+                val card = game.faculties[game.facultyAtTurn]
+                    .handCards.getOrNull(target.index)
+
+                if (card == null) {
+                    scene.showActionError("Die ausgewählte Handkarte ist nicht mehr verfügbar.")
+                } else {
+                    rootService.playerActionService.advancedResearch(card)
+                }
+
+            }
+
         }
     }
-
     /** Wirft die gewählte Handkarte ab und zeigt die gezogenen Karten an. */
     private fun startStrategy(game: FacultyGame, handIndex: Int) {
         val card = game.faculties[game.facultyAtTurn].handCards[handIndex]
@@ -78,7 +90,10 @@ class GameSceneController(
         scene.render(
             GameTableStateMapper.from(
                 game,
-                availableActions(game),
+                availableActions(
+                    game,
+                    rootService.playerActionService.isAdjustingStrategy
+                ),
                 drawnChoices = drawnChoices
             )
         )

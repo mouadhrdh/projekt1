@@ -5,7 +5,7 @@ import entity.FacultyGame
 /**
  * Returns the actions currently available to the active player.
  */
-fun availableActions(game: FacultyGame): Set<GameAction> {
+fun availableActions(game: FacultyGame, isAdjustingStrategy: Boolean = false): Set<GameAction> {
     val faculty = game.faculties[game.facultyAtTurn]
     val actions = mutableSetOf<GameAction>()
 
@@ -16,6 +16,8 @@ fun availableActions(game: FacultyGame): Set<GameAction> {
     ) {
         actions.add(GameAction.ADVANCE_RESEARCH)
     }
-
+    if (!isAdjustingStrategy && faculty.actionPoints >= 1 && faculty.handCards.isNotEmpty()) {
+        actions.add(GameAction.ADVANCE_RESEARCH)
+    }
     return actions
 }
