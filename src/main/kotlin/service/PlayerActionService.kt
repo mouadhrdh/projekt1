@@ -69,10 +69,11 @@ class PlayerActionService(val rootService: RootService) : AbstractRefreshingServ
 
         // Zieht die Kosten der Aktion von den Aktionspunkten ab.
         faculty.actionPoints -= 2
-        
+
         logAction(faculty, "Konkurrenz Ausbremzen")
 
         onAllRefreshables { refreshAfterAction() }
+    }
 
 
 
