@@ -157,4 +157,20 @@ class FacultyApplication : BoardGameApplication(
             BoardGameApplication.loadFont(path, "Inter", weight)
         }
     }
+
+    fun onEndTurnClicked() {
+        val game = rootService.currentGame ?: return
+
+        game.facultyAtTurn = (game.facultyAtTurn +1) % game.faculties.size
+
+        val currentPlayerName = game.faculties[game.facultyAtTurn].name
+
+        val hotseatScene = HotseatScene(nextPlayerName = currentPlayerName) {
+            hideMenuScene()
+
+        }
+
+        showMenuScene(hotseatScene)
+    }
+
 }
