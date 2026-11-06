@@ -297,5 +297,47 @@ class PlayerActionService(val rootService: RootService) : AbstractRefreshingServ
     fun advanceResearch(researchCard: ResearchCard) {
         advancedResearch(researchCard)
     }
-}
 
+    /**
+     * Publiziert den Forschungsstapel eines Teilgebiets als eine Kartengruppe.
+     *
+     * Die Aktion kostet zwei AP und erfordert mindestens zwei Karten.
+     * Die erste Publikation eines Teilgebiets bringt einen zusätzlichen Punkt.
+     *
+     * @param suit Teilgebiet des Forschungsstapels.
+     * @throws IllegalStateException wenn die Aktion im aktuellen Zustand nicht erlaubt ist.
+     */
+    fun publishResearch(suit: CardSuit) {
+        val game = checkNotNull(rootService.currentGame) { "Es läuft kein Spiel." }
+        val faculty = checkNotNull(game.faculties.getOrNull(game.facultyAtTurn)) {
+            "Der aktive Spieler ist ungültig."
+        }
+
+        check(!isAdjustingStrategy) { "Schließe zuerst Strategie anpassen ab." }
+        check(faculty.actionPoints >= 2) { "Nicht genug Aktionspunkte." }
+
+        val researchStack = checkNotNull(faculty.researchActivity[suit]) {
+            "Forschungsgebiet existiert nicht."
+        }
+        val cardCount = researchStack.size
+        check(cardCount >= 2) { "Der Forschungsstapel muss mindestens 2 Karten enthalten." }
+
+        val isFirstPublication = game.faculties.none { otherFaculty ->
+            otherFaculty.publications.any { publication -> publication.any { it.suit == suit } }
+        }
+        val basePoints = when (cardCount) {
+            2 -> 3
+            3 -> 5
+            4 -> 7
+            else -> 9
+        }
+
+        val publication = List(cardCount) { researchStack.pop() }
+        faculty.publications.add(publication)
+        faculty.researchPoints += basePoints + if (isFirstPublication) 1 else 0
+        faculty.actionPoints -= 2
+
+        logAction(faculty, "Forschung publizieren")
+        onAllRefreshables { refreshAfterAction() }
+    }
+}

@@ -10,14 +10,7 @@ import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 
-/**
- * Testklasse für den PlayerActionService.
-<<<<<<< src/test/kotlin/service/PlayerActionServiceTest.kt
- * Testet die Aktion "Konkurrenz ausbremsen".
-=======
- * Testet die Aktion "Strategie anpassen" (Ticket #20).
->>>>>>> src/test/kotlin/service/PlayerActionServiceTest.kt
- */
+/** Tests für die Spielaktionen im PlayerActionService. */
 class PlayerActionServiceTest {
 
     /** Startet ein Spiel, gibt dem Spieler am Zug 5 Handkarten und legt 5 Karten auf den Nachziehstapel. */
@@ -727,11 +720,171 @@ class PlayerActionServiceTest {
         assertEquals(2, refreshCount)
     }
 
+    /**
+     * Testet, ob das Publizieren mit weniger als zwei Karten auf dem Forschungsstapel fehlschlägt.
+     * Es wird eine [IllegalStateException] erwartet, da mindestens 2 Karten benötigt werden.
+     */
+    @Test
+    fun testPublishResearchWithNotEnoughCards() {
+        val rootService = RootService()
+        val faculty = setupGame(rootService)
+        val suit = CardSuit.SPADES
+
+        faculty.researchActivity.getValue(suit).push(ResearchCard(CardValue.ACE, suit))
+
+        val exception = assertThrows(IllegalStateException::class.java) {
+            rootService.playerActionService.publishResearch(suit)
+        }
+        assertEquals("Der Forschungsstapel muss mindestens 2 Karten enthalten.", exception.message)
+    }
+
+    /**
+     * Testet, ob das Publizieren mit unzureichenden Aktionspunkten (weniger als 2) blockiert wird.
+     * Es wird eine [IllegalStateException] erwartet.
+     */
+    @Test
+    fun testPublishResearchWithNotEnoughActionPoints() {
+        val rootService = RootService()
+        val faculty = setupGame(rootService, actionPoints = 1)
+        val suit = CardSuit.SPADES
+
+        val stack = faculty.researchActivity.getValue(suit)
+        stack.push(ResearchCard(CardValue.ACE, suit))
+        stack.push(ResearchCard(CardValue.TWO, suit))
+
+        val exception = assertThrows(IllegalStateException::class.java) {
+            rootService.playerActionService.publishResearch(suit)
+        }
+        assertEquals("Nicht genug Aktionspunkte.", exception.message)
+    }
+
+    /**
+     * Testet den erfolgreichen Ablauf einer Publikation inklusive Erstpublikations-Bonus.
+     * Überprüft den korrekten Abzug der Aktionspunkte, die korrekte Punkteberechnung (Basis + Bonus)
+     * und das physische Verschieben der Karten vom Forschungsstapel auf den Publikationsstapel.
+     */
+    @Test
+    fun testPublishResearchFirstPublicationAndMoveCards() {
+        val rootService = RootService()
+        val faculty = setupGame(rootService)
+        faculty.researchPoints = 0
+        val suit = CardSuit.SPADES
+        val card1 = ResearchCard(CardValue.ACE, suit)
+        val card2 = ResearchCard(CardValue.TWO, suit)
+        val stack = faculty.researchActivity.getValue(suit)
+        stack.push(card1)
+        stack.push(card2)
+        val game = checkNotNull(rootService.currentGame)
+        val logBefore = game.log.toList()
+        val service = rootService.playerActionService
+        var refreshCount = 0
+        service.addRefreshable(object : Refreshable {
+            override fun refreshAfterAction() {
+                refreshCount++
+            }
+        })
+
+        service.publishResearch(suit)
+
+        assertEquals(0, faculty.actionPoints)
+        assertEquals(4, faculty.researchPoints)
+        assertTrue(stack.isEmpty())
+        assertEquals(1, faculty.publications.size)
+        val publication = faculty.publications.single()
+        assertEquals(2, publication.size)
+        assertTrue(publication.any { it === card1 })
+        assertTrue(publication.any { it === card2 })
+        assertEquals(logBefore + "${faculty.name}: Forschung publizieren", game.log)
+        assertEquals(1, refreshCount)
+    }
+
+    /**
+     * Testet eine Publikation, bei der der Erstpublikations-Bonus nicht gewährt wird,
+     * da ein gegnerischer Spieler bereits in demselben Teilgebiet publiziert hat.
+     * Überprüft, ob ausschließlich die korrekten Basispunkte vergeben werden.
+     */
+    @Test
+    fun testPublishResearchWithoutFirstPublicationBonus() {
+        val rootService = RootService()
+        val faculty = setupGame(rootService)
+        val game = rootService.currentGame!!
+
+        val opponent = game.faculties.first { it !== faculty }
+        val suit = CardSuit.SPADES
+        val existingPublication = listOf(ResearchCard(CardValue.ACE, suit), ResearchCard(CardValue.TWO, suit))
+        opponent.publications.add(existingPublication)
+
+        faculty.researchPoints = 0
+
+        repeat(3) {
+            faculty.researchActivity[suit]!!.push(ResearchCard(CardValue.ACE, suit))
+        }
+
+        rootService.playerActionService.publishResearch(suit)
+
+        assertEquals(5, faculty.researchPoints)
+        assertEquals(1, faculty.publications.size)
+        assertEquals(3, faculty.publications.single().size)
+        assertSame(existingPublication, opponent.publications.single())
+    }
+
+    /**
+     * Testet die Publikation einer besonders großen Menge an Karten (hier 5),
+     * um den Fallback-Zweig (else) der Punkteberechnung auf die maximalen Basispunkte (9) zu überprüfen.
+     */
+    @Test
+    fun testPublishResearchWithFiveCards() {
+        val rootService = RootService()
+        val faculty = setupGame(rootService)
+        faculty.researchPoints = 0
+        val suit = CardSuit.SPADES
+
+        repeat(5) {
+            faculty.researchActivity[suit]!!.push(ResearchCard(CardValue.ACE, suit))
+        }
+
+        rootService.playerActionService.publishResearch(suit)
+
+        assertEquals(10, faculty.researchPoints)
+    }
+
+    /** Eine offene Strategieauswahl blockiert das Publizieren auch bei zwei AP. */
+    @Test
+    fun testPublishResearchWhileAdjustStrategyIsPending() {
+        val rootService = RootService()
+        val faculty = setupGame(rootService, actionPoints = 2)
+        val game = checkNotNull(rootService.currentGame)
+        val service = rootService.playerActionService
+        val suit = CardSuit.SPADES
+        val stack = faculty.researchActivity.getValue(suit)
+        stack.push(ResearchCard(CardValue.ACE, suit))
+        stack.push(ResearchCard(CardValue.TWO, suit))
+        val strategyCards = service.startAdjustStrategy(faculty.handCards.first())
+        val researchBefore = stack.peekAll().toList()
+        val pointsBefore = faculty.researchPoints
+        val logBefore = game.log.toList()
+        var refreshCount = 0
+        service.addRefreshable(object : Refreshable {
+            override fun refreshAfterAction() {
+                refreshCount++
+            }
+        })
+
+        val exception = assertThrows(IllegalStateException::class.java) {
+            service.publishResearch(suit)
+        }
+
+        assertEquals("Schließe zuerst Strategie anpassen ab.", exception.message)
+        assertEquals(2, faculty.actionPoints)
+        assertEquals(pointsBefore, faculty.researchPoints)
+        assertEquals(researchBefore, stack.peekAll())
+        assertTrue(faculty.publications.isEmpty())
+        assertEquals(logBefore, game.log)
+        assertEquals(0, refreshCount)
+
+        service.finishAdjustStrategy(strategyCards.first())
+
+        assertEquals(1, faculty.actionPoints)
+        assertEquals(1, refreshCount)
+    }
 }
-
-
-
-
-
-
-
