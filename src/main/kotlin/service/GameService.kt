@@ -62,6 +62,7 @@ class GameService(private val rootService: RootService) : AbstractRefreshingServ
             }
             rank to faculty
         }
+
     }
         /** Berechnet die zusätzlichen Forschungspunkte am Spielende. */
     fun calculateFinalScore() {
@@ -146,4 +147,5 @@ class GameService(private val rootService: RootService) : AbstractRefreshingServ
         game.faculties[game.facultyAtTurn].resetActionPoints()
         onAllRefreshables { refreshAfterTurnChange() }
     }
+
 }
