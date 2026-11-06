@@ -241,4 +241,48 @@ class PlayerActionService(val rootService: RootService) : AbstractRefreshingServ
 
         onAllRefreshables { refreshAfterAction() }
     }
+
+    /**
+     * Führt die Aktion "Forschung vorantreiben" aus.
+     *
+     * Legt eine Handkarte für einen Aktionspunkt auf den passenden Forschungsstapel.
+     * Ist der Nachziehstapel nicht leer, kommt seine oberste Karte ans Ende der
+     * zentralen Literatur. Bei sechs Literaturkarten wandert die älteste auf
+     * den Ablagestapel. Bei leerem Nachziehstapel bleibt die Literatur unverändert.
+     *
+     * @param handCard Die Forschungskarte, die ausgespielt werden soll.
+     * @throws IllegalStateException wenn kein Spiel läuft, ein Aktionspunkt fehlt
+     * oder die laufende Strategieauswahl noch nicht abgeschlossen ist.
+     * @throws IllegalArgumentException wenn die Karte nicht auf der aktiven Hand liegt.
+     */
+    fun advancedResearch(handCard: ResearchCard) {
+        val game = checkNotNull(rootService.currentGame) {
+            "Es läuft kein Spiel."
+        }
+        check(drawnCards.isEmpty()) {
+            "Schließe zuerst Strategie anpassen ab."
+        }
+
+        val faculty = game.faculties[game.facultyAtTurn]
+        check(faculty.actionPoints >= 1) {
+            "Nicht genügend Aktionspunkte."
+        }
+        require(handCard in faculty.handCards) {
+            "Die ausgewählte Karte befindet sich nicht auf der Hand."
+        }
+
+        faculty.handCards.remove(handCard)
+        faculty.addResearch(handCard)
+
+        if (!game.drawStack.isEmpty()) {
+            if (game.centralLiterature.size >= 6) {
+                game.discardStack.push(game.centralLiterature.removeAt(0))
+            }
+            game.centralLiterature.add(game.drawStack.pop())
+        }
+
+        faculty.actionPoints--
+        logAction(faculty, "Forschung vorantreiben")
+        onAllRefreshables { refreshAfterAction() }
+    }
 }
