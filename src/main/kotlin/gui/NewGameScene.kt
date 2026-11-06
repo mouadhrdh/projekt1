@@ -11,6 +11,8 @@ import tools.aqua.bgw.style.BorderRadius
 import tools.aqua.bgw.style.Cursor
 import tools.aqua.bgw.util.Font
 import tools.aqua.bgw.visual.ColorVisual
+import tools.aqua.bgw.visual.CompoundVisual
+import tools.aqua.bgw.visual.ImageVisual
 
 /**
  * Displays the player configuration screen.
@@ -19,13 +21,16 @@ import tools.aqua.bgw.visual.ColorVisual
  * change the manual order or request a random order. Duplicate names
  * are explained below the start button while the input is being edited.
  *
- * The application renders the decorative window background.
+ * The decorative background covers the previous table when starting another game.
  * This scene forwards valid input through [onStartGame].
  */
 class NewGameScene : MenuScene(
     width = 1440,
     height = 900,
-    background = ColorVisual.TRANSPARENT,
+    background = CompoundVisual(
+        ColorVisual(Color("#172C2A")),
+        ImageVisual("images/start-decorations.png")
+    ),
     blurRadius = 0.0
 ) {
 

@@ -5,6 +5,7 @@ import entity.CardValue
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
@@ -21,6 +22,8 @@ import tools.aqua.bgw.components.uicomponents.TextField
 import tools.aqua.bgw.event.AnimationFinishedEvent
 import tools.aqua.bgw.event.MouseButtonType
 import tools.aqua.bgw.event.MouseEvent
+import tools.aqua.bgw.visual.ColorVisual
+import tools.aqua.bgw.visual.CompoundVisual
 import tools.aqua.bgw.visual.ImageVisual
 
 /**
@@ -30,6 +33,18 @@ import tools.aqua.bgw.visual.ImageVisual
  * startup preparation. They do not play frontend animations or check pixels.
  */
 class GuiContractTest {
+
+    /** Restarting shows an opaque setup screen over the previous table. */
+    @Test
+    fun setupBackgroundCoversThePreviousTable() {
+        val menu = NewGameScene()
+        val background = assertIs<CompoundVisual>(menu.background)
+        val base = assertIs<ColorVisual>(background.children.first())
+
+        assertEquals(1.0, menu.backgroundOpacity)
+        assertEquals(1.0, base.color.alpha)
+        assertEquals(1.0, base.transparency)
+    }
 
     /** Editing actual fields updates duplicate feedback and start availability. */
     @Test

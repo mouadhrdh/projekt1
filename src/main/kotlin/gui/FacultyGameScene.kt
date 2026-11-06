@@ -16,6 +16,8 @@ import tools.aqua.bgw.components.uicomponents.Label
 import tools.aqua.bgw.core.Alignment
 import tools.aqua.bgw.core.BoardGameScene
 import tools.aqua.bgw.core.Color
+import tools.aqua.bgw.event.MouseButtonType
+import tools.aqua.bgw.event.MouseEvent
 import tools.aqua.bgw.style.BorderRadius
 import tools.aqua.bgw.style.Cursor
 import tools.aqua.bgw.util.Font
@@ -148,7 +150,7 @@ class FacultyGameScene : BoardGameScene(
     ).apply {
         isVisible = false
         isDisabled = true
-        zIndex = 3000
+        zIndex = TABLE_FOREGROUND_Z
         add(
             Label(
                 posX = 2, posY = 2, width = 476, height = 116,
@@ -220,6 +222,13 @@ class FacultyGameScene : BoardGameScene(
             refreshSelectionStyles()
         }
 
+    /** Öffnet einen öffentlichen Forschungsstapel per Rechtsklick oder ohne ausgewählte Aktion. */
+    internal var onResearchRequested: ((String, CardSuit, List<CardFaceState>) -> Unit)? = null
+        set(value) {
+            field = value
+            refreshSelectionStyles()
+        }
+
     /**
      * Displays a fresh snapshot and clears the previous input selection.
      *
@@ -252,6 +261,13 @@ class FacultyGameScene : BoardGameScene(
             cancelCardPresentation()
             renderFrame(state)
         }
+    }
+
+    /** Hides the raised draw-pile artwork so it cannot overlap the Hotseat menu. */
+    internal fun renderHandover(state: GameTableState) {
+        cancelGameStart()
+        cancelCardPresentation()
+        renderFrame(state, showDrawPile = false)
     }
 
     /**
@@ -444,7 +460,11 @@ class FacultyGameScene : BoardGameScene(
     }
 
     /** Builds a frame off-screen and commits its complete root list once. */
-    private fun renderFrame(state: GameTableState, beforeCommit: () -> Unit = {}) {
+    private fun renderFrame(
+        state: GameTableState,
+        showDrawPile: Boolean = true,
+        beforeCommit: () -> Unit = {}
+    ) {
         dismissPublicationNotice()
         tableState = state
         selection.reset()
@@ -473,7 +493,7 @@ class FacultyGameScene : BoardGameScene(
                 posX = 0, posY = 0, width = 1440, height = 900,
                 visual = ColorVisual.TRANSPARENT
             ).apply {
-                zIndex = 1000
+                zIndex = TABLE_HAND_AND_DRAW_Z
                 isDisabled = true
             }
             animationLayer = layer
@@ -504,7 +524,7 @@ class FacultyGameScene : BoardGameScene(
             val hand = Pane<GameCardView>(
                 posX = 365, posY = 794, width = 480, height = 102,
                 visual = ColorVisual.TRANSPARENT
-            ).apply { zIndex = 1000 }
+            ).apply { zIndex = TABLE_HAND_AND_DRAW_Z }
             handLayer = hand
             addFrameComponents(hand)
             // Warm the same face artwork used during draws before the first click.
@@ -520,7 +540,7 @@ class FacultyGameScene : BoardGameScene(
             drawHeader(state)
             drawPlayers(state)
             drawLiterature(state)
-            drawDrawAndDiscardPiles(state)
+            drawDrawAndDiscardPiles(state, showDrawPile)
             drawHand(state)
             if (isStartingGame) {
                 drawPreparedActions()
@@ -529,16 +549,16 @@ class FacultyGameScene : BoardGameScene(
             }
             drawDrawnChoices(state)
             addFrameComponents(instructionLabel)
-            if (state.canEndTurn && !isStartingGame) {
+            if (!isStartingGame) {
                 val next = Button(
                     posX = 937, posY = 833, width = 185, height = 45,
                     text = "Weiter",
                     font = tableFont(18, "#12352B", Font.FontWeight.SEMI_BOLD),
                     visual = fill("#FFC83D", 8, true)
                 )
-                next.isDisabled = onEndTurn == null
+                next.isDisabled = !state.canEndTurn || onEndTurn == null
                 next.isVisible = state.canEndTurn
-                next.onMouseClicked = { submit(onEndTurn) }
+                next.onMouseClicked = { if (tableState?.canEndTurn == true) submit(onEndTurn) }
                 nextButton = next
                 addFrameComponents(next)
             }
@@ -614,7 +634,7 @@ class FacultyGameScene : BoardGameScene(
         val hand = requireNotNull(handLayer)
         val layer = requireNotNull(animationLayer)
         if (layer.opacity != 0.0) layer.opacity = 0.0
-        if (layer.zIndex != 1000) layer.zIndex = 1000
+        if (layer.zIndex != TABLE_HAND_AND_DRAW_Z) layer.zIndex = TABLE_HAND_AND_DRAW_Z
         researchDeckMask?.let { if (it.opacity != 0.0) it.opacity = 0.0 }
         val previousViews = hand.components.toList()
         val cardToX = handCardX(after.handCards.lastIndex, after.handCards.size) - hand.posX
@@ -715,7 +735,7 @@ class FacultyGameScene : BoardGameScene(
         waitingForRefresh = false
         highlightedAction = null
         layer.opacity = 0.0
-        if (layer.zIndex != 3000) layer.zIndex = 3000
+        if (layer.zIndex != TABLE_FOREGROUND_Z) layer.zIndex = TABLE_FOREGROUND_Z
         val movements = researchMovements(transition, previousHand)
         previousHand.forEach { if (it.opacity != 0.0) it.opacity = 0.0 }
         if (transition.discardedLiterature != null) {
@@ -1113,7 +1133,17 @@ class FacultyGameScene : BoardGameScene(
                     val button = pile(
                         position.first, position.second,
                         suitCaption(suit), cards, researchTarget = target
-                    ) { chooseTarget(target) }
+                    ) { event ->
+                        when (event.button) {
+                            MouseButtonType.RIGHT_BUTTON -> inspectResearch(target)
+                            MouseButtonType.LEFT_BUTTON -> if (selection.selectedAction == null) {
+                                inspectResearch(target)
+                            } else {
+                                chooseTarget(target)
+                            }
+                            else -> Unit
+                        }
+                    }
                     researchButtons += target to button
                 }
                 val publicationPosition = pilePosition(seat, 0, true)
@@ -1163,7 +1193,7 @@ class FacultyGameScene : BoardGameScene(
     }
 
     /** Displays deck counts, card backs and the visible discard card. */
-    private fun drawDrawAndDiscardPiles(state: GameTableState) {
+    private fun drawDrawAndDiscardPiles(state: GameTableState, showDrawPile: Boolean) {
         addFrameComponents(
             text(627, 425, 120, 27, "Nachziehstapel", tableFont(12)),
             text(746, 425, 118, 27, "Ablagestapel", tableFont(12))
@@ -1172,16 +1202,16 @@ class FacultyGameScene : BoardGameScene(
         addBorderedBox(751, 447, 104, 116, "#22463B", "#7AC7B0", 12)
 
         addBorderedBox(651, 459, 64, 96, "#155E75", "#F7F1E3", 8).forEach {
-            it.isVisible = state.drawCount > 1
+            it.isVisible = showDrawPile && state.drawCount > 1
             deckLayers += 2 to it
         }
         addBorderedBox(654, 459, 64, 96, "#1D83A6", "#F7F1E3", 8).forEach {
-            it.isVisible = state.drawCount > 2
+            it.isVisible = showDrawPile && state.drawCount > 2
             deckLayers += 3 to it
         }
         val deckCover = image(657.0, 455.0, 69.0, 100.0, "card-back.png").apply {
-            zIndex = 2000
-            isVisible = state.drawCount > 0
+            zIndex = TABLE_DECK_Z
+            isVisible = showDrawPile && state.drawCount > 0
         }
         addFrameComponents(deckCover)
         deckLayers += 1 to deckCover
@@ -1326,6 +1356,15 @@ class FacultyGameScene : BoardGameScene(
         submit { callback(action, target) }
     }
 
+    /** Zeigt nur den aktuellen Snapshot und verändert keine Spielauswahl. */
+    private fun inspectResearch(target: GameTarget.Research) {
+        val state = tableState ?: return
+        if (isStartingGame || isDrawingCard || waitingForRefresh) return
+        val player = state.players[target.playerIndex]
+        val cards = player.research.getValue(target.suit)
+        if (cards.isNotEmpty()) onResearchRequested?.invoke(player.name, target.suit, cards)
+    }
+
     /** Blocks repeated submissions until the next render; exceptions remain visible. */
     private fun submit(callback: (() -> Unit)?) {
         if (callback == null || isStartingGame || isDrawingCard || waitingForRefresh) return
@@ -1377,7 +1416,10 @@ class FacultyGameScene : BoardGameScene(
             if (view.isDisabled != disabled) view.isDisabled = disabled
         }
         researchButtons.forEach { (target, button) ->
-            val disabled = isStartingGame || isDrawingCard || waitingForRefresh || onTargetSelected == null
+            val canInspect = onResearchRequested != null &&
+                state.players[target.playerIndex].research.getValue(target.suit).isNotEmpty()
+            val disabled = isStartingGame || isDrawingCard || waitingForRefresh ||
+                (onTargetSelected == null && !canInspect)
             if (button.isDisabled != disabled) button.isDisabled = disabled
             val selected = selection.selectedTarget == target
             if (researchHighlights[target] != selected) {
@@ -1391,7 +1433,8 @@ class FacultyGameScene : BoardGameScene(
             if (button.isDisabled != disabled) button.isDisabled = disabled
         }
         nextButton?.let { button ->
-            val disabled = onEndTurn == null || isStartingGame || isDrawingCard || waitingForRefresh
+            val disabled = !state.canEndTurn || onEndTurn == null ||
+                isStartingGame || isDrawingCard || waitingForRefresh
             if (nextButtonDisabled != disabled) {
                 nextButtonDisabled = disabled
                 button.isDisabled = disabled
@@ -1412,7 +1455,7 @@ class FacultyGameScene : BoardGameScene(
         x: Int, y: Int, caption: String, cards: List<CardFaceState>,
         publication: Boolean = false,
         researchTarget: GameTarget.Research? = null,
-        onClick: () -> Unit
+        onClick: (MouseEvent) -> Unit
     ): Button {
         val border = Label(
             posX = x, posY = y, width = 64, height = 72,
@@ -1446,7 +1489,7 @@ class FacultyGameScene : BoardGameScene(
             topLabel,
             countLabel
         )
-        button.onMouseClicked = { onClick() }
+        button.onMouseClicked = onClick
         return button
     }
 
@@ -1591,6 +1634,11 @@ class FacultyGameScene : BoardGameScene(
     private data class ResearchPileWidgets(val top: Label, val count: Label, val y: Int)
 
     private companion object {
+        // Keep table roots below BGW's input lock (998), blur (999), and menu (1000).
+        const val TABLE_HAND_AND_DRAW_Z = 100
+        const val TABLE_DECK_Z = 200
+        const val TABLE_FOREGROUND_Z = 300
+
         /** Shared action positions for the disabled preparation panel and live controls. */
         val ACTION_TOPS = listOf(158, 276, 395, 517, 634, 751)
 

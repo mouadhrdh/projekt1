@@ -15,6 +15,10 @@ class RootService {
     val playerActionService: PlayerActionService = PlayerActionService(this)
 
     var currentGame: FacultyGame? = null
+        set(value) {
+            if (field !== value) playerActionService.resetStrategySelection()
+            field = value
+        }
 
     fun addRefreshable(newRefreshable: Refreshable) {
         gameService.addRefreshable(newRefreshable)

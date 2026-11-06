@@ -99,7 +99,7 @@ class ResearchControllerTest {
         callback(GameAction.ADVANCE_RESEARCH, GameTarget.Literature(0))
         assertTrue(fixture.labels().contains("Wähle eine Handkarte für Forschung vorantreiben."))
         callback(GameAction.USE_LITERATURE, GameTarget.Hand(0))
-        assertTrue(fixture.labels().contains("Diese Aktion ist noch nicht mit der Service-Schicht verbunden."))
+        assertTrue(fixture.labels().contains("Die Auswahl passt nicht zur Spielaktion."))
 
         assertEquals(hand, fixture.active.handCards)
         assertEquals(2, fixture.active.actionPoints)

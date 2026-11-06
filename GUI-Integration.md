@@ -1,6 +1,6 @@
 # Startmenü und Spieltisch
 
-Diese Änderung ergänzt die GUI für die spätere gemeinsame Anbindung an die Services. Spielregeln und Service-Implementierungen bleiben beim zuständigen Team. Die produktiven GUI-Klassen erhalten echte Anzeigedaten und leiten Eingaben über Callbacks weiter.
+Die produktive Anwendung verbindet Startmenü, Spieltisch und Ergebnisanzeige mit demselben `RootService`. Die GUI erhält kopierte Anzeigedaten und leitet Eingaben über Callbacks weiter.
 
 ## Änderungen
 
@@ -25,7 +25,7 @@ Diese Änderung ergänzt die GUI für die spätere gemeinsame Anbindung an die S
 
 | Schnittstelle | Aufgabe des Anwendungscodes |
 | --- | --- |
-| `app.startMenuScene.onStartGame` | Namen und Zufallsoption an den vereinbarten Spielstart-Service übergeben. |
+| `app.startMenuScene.onStartGame` | Namen und gewählte Reihenfolge an `GameService.startPlayableGame` übergeben. |
 | `GameTableStateMapper.from(game, ...)` | Das initialisierte Spiel in kopierte Anzeigedaten umwandeln. Verfügbare Aktionen und Zugende werden vom Host geliefert. |
 | `app.showGameStart(state, dealingOrder, onFinished)` | Den tatsächlichen Startzustand animiert anzeigen. Die Spielerindizes müssen der Verteilreihenfolge des Services entsprechen. Der Abschluss-Callback meldet nur das Ende der Darstellung. |
 | `app.showGameTable(state)` | Einen neuen Spielzustand nach einem Service-Refresh anzeigen. Unterbricht eine ältere Startpräsentation. |
@@ -36,7 +36,9 @@ Diese Änderung ergänzt die GUI für die spätere gemeinsame Anbindung an die S
 | `app.gameScene.dismissPublicationNotice()` | Beim Verlassen der Tischansicht den Hinweis auf einen leeren Stapel ausblenden und alte Zeitabläufe ungültig machen. In Anwendung und Vorschau bereits angeschlossen. |
 | `app.gameScene.showActionError(message)` | Eine vom Service abgelehnte Anfrage ohne Spielzustandsänderung erklären. |
 
-Die produktive `FacultyApplication` bindet die noch nicht fertigen Services nicht an und erzeugt keine Ersatzpartie. Ohne Start-Callback bleibt „Spiel starten“ deaktiviert. Die Callback-Verbindungen werden bei der gemeinsamen Integration gesetzt.
+Nach dem Spielstart meldet `refreshAfterGameStart` die vorbereitete Partie. `refreshAfterAction` zeigt den neuen Tischzustand. `refreshAfterTurnChange` öffnet die Hotseat-Übergabe und deckt die aktive Hand erst nach „Bereit“ auf. `refreshAfterGameEnd` zeigt die Schlusswertung. „Weiter“ ist nach Verbrauch der Aktionspunkte oder bei fehlender legaler Aktion verfügbar. Während „Strategie anpassen“ muss die Kartenauswahl zuerst abgeschlossen werden.
+
+Ein Klick auf einen öffentlichen Forschungsstapel öffnet die Karten in Stapelreihenfolge, solange keine Aktion ausgewählt ist. Ein Rechtsklick zeigt den Stapel auch bei aktiver Aktionsauswahl. Die Ansicht verbraucht keine AP. Erfolgreiche Spielaktionen erscheinen in der Konsole, die Punkte in der Ergebnisansicht.
 
 Die GUI teilt selbst keine Entity-Karten aus und verändert keine Aktionspunkte. Die Verteilpräsentation leitet alle Mengen aus dem übergebenen Snapshot ab. Der aktive Spieler und die endgültige Aktionsverfügbarkeit werden unverändert übernommen. Gegnerische Handkarten werden ausschließlich als Rückseiten dargestellt.
 

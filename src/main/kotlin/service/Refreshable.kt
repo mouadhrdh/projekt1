@@ -14,6 +14,9 @@ import entity.Faculty
  */
 interface Refreshable {
 
+    /** Informiert die Oberfläche über eine vollständig vorbereitete neue Partie. */
+    fun refreshAfterGameStart() = Unit
+
     /**
      * Wird nach einer Spielaktion eines Spielers aufgerufen (z. B. Strategie anpassen),
      * damit die GUI den neuen Spielstand anzeigen kann.

@@ -98,6 +98,21 @@ class PublicationNavigationTest {
         assertEquals(0, state.currentPlayerIndex)
     }
 
+    /** The live table stays below BGW's lock and blur while the publication menu is open. */
+    @Test
+    fun publicationMenuCoversEveryTableLayer() {
+        val state = GameTableStateMapper.from(publicationPreviewGame())
+        assertTrue(state.drawCount > 0)
+        assertTrue(state.handCards.isNotEmpty())
+        val host = Host(state)
+
+        host.open(0)
+
+        assertIs<PublicationOverviewScene>(host.current)
+        val raisedLayers = host.scene.components.filter { it.zIndex >= 998 }
+        assertTrue(raisedLayers.isEmpty(), "Table layers above the BGW lock: ${raisedLayers.map { it.zIndex }}")
+    }
+
     /** Navigation reads the game without changing cards, AP, turn, points or log. */
     @Test
     fun browsingAllGroupsDoesNotMutateTheGame() {

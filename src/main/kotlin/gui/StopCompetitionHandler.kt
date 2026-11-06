@@ -1,7 +1,9 @@
 package gui
 
 import entity.FacultyGame
+import service.PlayableAction
 import service.RootService
+import service.playableActions
 
 class StopCompetitionHandler(
     private val rootService: RootService,
@@ -28,24 +30,17 @@ class StopCompetitionHandler(
     }
 
     companion object {
-        /** MEldung falls der service eine ablehnung ohne text meldet*/
+        /** Meldung, falls der Service eine Ablehnung ohne Text meldet. */
         private const val DEFAULT_ERROR = "Die Aktion ist nicht möglich."
 
-        /** Prüft, ob der Aktionsbutton "Konkkurrenz ausbremsen" aktiv sein soll
+        /** Prüft, ob der Aktionsbutton „Konkurrenz ausbremsen“ aktiv sein soll.
          *
-         * Die Aktion ist möglicg, wenn der Spieler genug AP hat und min. 1 Mitspieler einen nicht leeren Forschungsstapel besitzt
+         * Die Aktion ist möglich, wenn der Spieler genug AP hat und ein Mitspieler einen nicht leeren
+         * Forschungsstapel besitzt.
          *
-         * @param game das laufende spiel
-         * @return `true`, wenn die aktion ausgeführt werden könnte
+         * @param game Das laufende Spiel.
+         * @return `true`, wenn die Aktion ausgeführt werden kann.
          */
-        fun isAvailable(game: FacultyGame): Boolean {
-            val activeIndex = game.facultyAtTurn
-            val enoughActionPoints =
-                game.faculties[activeIndex].actionPoints >= GameAction.STOP_COMPETITION.cost
-            val opponentHasCards = game.faculties.withIndex().any { (index, faculty) ->
-                index != activeIndex && faculty.researchActivity.values.any { !it.isEmpty() }
-            }
-            return enoughActionPoints && opponentHasCards
-        }
+        fun isAvailable(game: FacultyGame): Boolean = PlayableAction.STOP_COMPETITION in playableActions(game)
     }
 }
