@@ -173,78 +173,48 @@ class PlayerActionService(val rootService: RootService) : AbstractRefreshingServ
         logAction(faculty, "Neue Idee gewinnen")
         onAllRefreshables { refreshAfterAction() }
     }
+
     /**
      * Führt die Aktion "Forschung vorantreiben" aus.
      *
-     * Der Spieler legt eine Forschungskarte aus seiner Hand
-     * auf den passenden Forschungsstapel und zieht eine neue
-     * Karte für die zentrale Literatur.
+     * Legt eine Handkarte für einen Aktionspunkt auf den passenden Forschungsstapel.
+     * Ist der Nachziehstapel nicht leer, kommt seine oberste Karte ans Ende der
+     * zentralen Literatur. Bei sechs Literaturkarten wandert die älteste auf
+     * den Ablagestapel. Bei leerem Nachziehstapel bleibt die Literatur unverändert.
      *
      * @param handCard Die Forschungskarte, die ausgespielt werden soll.
+     * @throws IllegalStateException wenn kein Spiel läuft, ein Aktionspunkt fehlt
+     * oder die laufende Strategieauswahl noch nicht abgeschlossen ist.
+     * @throws IllegalArgumentException wenn die Karte nicht auf der aktiven Hand liegt.
      */
     fun advancedResearch(handCard: ResearchCard) {
-
-        // Prüfen, ob ein Spiel läuft.
         val game = checkNotNull(rootService.currentGame) {
             "Es läuft kein Spiel."
         }
+        check(drawnCards.isEmpty()) {
+            "Schließe zuerst Strategie anpassen ab."
+        }
 
-        // Aktuellen Spieler bestimmen.
-        val faculty: Faculty = game.faculties[game.facultyAtTurn]
-
-        // Prüfen, ob der Spieler noch Aktionspunkte hat.
+        val faculty = game.faculties[game.facultyAtTurn]
         check(faculty.actionPoints >= 1) {
             "Nicht genügend Aktionspunkte."
         }
-
-        // Prüfen, ob die Karte auf der Hand des Spielers ist.
-        require(faculty.handCards.contains(handCard)) {
+        require(handCard in faculty.handCards) {
             "Die ausgewählte Karte befindet sich nicht auf der Hand."
         }
 
-        // Forschungsstapel mit passendem Symbol finden.
-        val researchStack = faculty.researchActivity[handCard.suit]
-
-        requireNotNull(researchStack) {
-            "Für dieses Symbol existiert kein Forschungsstapel."
-        }
-
-        // Prüfen, ob noch Karten zum Nachziehen vorhanden sind.
-        // Diese Prüfung muss vor jeder Änderung des Spielzustands erfolgen.
-        check(!game.drawStack.isEmpty()) {
-            "Der Nachziehstapel ist leer."
-        }
-
-        // Karte aus der Hand entfernen.
         faculty.handCards.remove(handCard)
+        faculty.addResearch(handCard)
 
-        // Karte auf den passenden Forschungsstapel legen.
-        researchStack.push(handCard)
-
-        // Eine neue Karte vom Nachziehstapel ziehen.
-        val newCard = game.drawStack.pop()
-
-        // Die zentrale Literatur soll höchstens sechs Karten enthalten.
-        if (game.centralLiterature.size >= 6) {
-            game.centralLiterature.removeAt(0)
+        if (!game.drawStack.isEmpty()) {
+            if (game.centralLiterature.size >= 6) {
+                game.discardStack.push(game.centralLiterature.removeAt(0))
+            }
+            game.centralLiterature.add(game.drawStack.pop())
         }
 
-        // Neue Karte offen zur zentralen Literatur hinzufügen.
-        game.centralLiterature.add(newCard)
-
-        // Einen Aktionspunkt abziehen.
         faculty.actionPoints--
-
-        // Aktion im Spielprotokoll speichern.
-        logAction(
-            faculty,
-            "Forschung vorantreiben"
-        )
-
-        // GUI über die Änderung des Spielzustands informieren.
-        onAllRefreshables {
-            refreshAfterAction()
-        }
+        logAction(faculty, "Forschung vorantreiben")
+        onAllRefreshables { refreshAfterAction() }
     }
-
 }
