@@ -20,6 +20,13 @@ interface Refreshable {
      */
     fun refreshAfterAction() = Unit
 
+    /** Informiert die Oberfläche über die fertige Rangliste am Spielende. */
+    fun refreshAfterGameEnd(rangliste: List<Pair<Int, Faculty>>) = Unit
 
-    fun refreshAfterGameEnd(rangliste: List <Pair<Int, Faculty>>){}
+    /**
+     * Wird aufgerufen, wenn sich der aktuelle Spieler ändert.
+     * Ermöglicht die Aktualisierung der angezeigten Informationen in der GUI.
+     */
+    fun refreshAfterTurnChange() = Unit
+
 }

@@ -1,8 +1,10 @@
 package service
 
+
 import entity.CardSuit
+import entity.Faculty
 import entity.ResearchCard
-import kotlin.collections.none
+
 
 /**
  * Service-Klasse für die Spielaktionen der Spieler.
@@ -10,9 +12,96 @@ import kotlin.collections.none
  * @property rootService Referenz auf den [RootService], der die aktuelle Spielinstanz verwaltet.
  */
 class PlayerActionService(val rootService: RootService) : AbstractRefreshingService() {
+    /**
+     * Bremst die Forschung eines gegnerischen Fakultätsmitglieds aus.
+     * Dafür werden zwei Aktionspunkte verbraucht und die oberste Karte
+     * des ausgewählten Forschungsstapels auf den Ablagestapel gelegt.
+     * @param opponentIndex Index der gegnerischen Fakultät, deren Forschung
+     * ausgebremst werden soll.
+     * @param suit Kartensymbol des Forschungsstapels, von dem die oberste
+     * Karte entfernt werden soll
+     */
+    fun stopCompetition(opponentIndex: Int, suit: CardSuit) {
+        // Prüft, ob gerade ein Spiel läuft.
+        val game = checkNotNull(rootService.currentGame) {
+            "Es läuft kein Spiel."
+        }
+
+
+        // Ermittelt die Fakultät, die gerade am Zug ist.
+        val faculty = game.faculties[game.facultyAtTurn]
+
+        // Prüft, ob genügend Aktionspunkte vorhanden sind.
+        check(faculty.actionPoints >= 2) {
+            "Nicht genügend Aktionspunkte."
+        }
+
+        // Prüft, ob der angegebene Spielerindex gültig ist.
+        require(opponentIndex in game.faculties.indices) {
+            "Ungültiger Spieler."
+        }
+
+        // Verhindert, dass die eigene Fakultät ausgewählt wird.
+        require(opponentIndex != game.facultyAtTurn) {
+            "Du kannst dich nicht selbst ausbremsen."
+        }
+
+        // Ermittelt die gegnerische Fakultät.
+        val opponent = game.faculties[opponentIndex]
+
+        // Ermittelt den Forschungsstapel mit dem ausgewählten Symbol.
+        val researchStack = requireNotNull(
+            opponent.researchActivity[suit]
+        ) {
+            "Für dieses Kartensymbol existiert kein Forschungsstapel."
+        }
+
+        // Ein leerer Forschungsstapel kann nicht ausgebremst werden.
+        check(!researchStack.isEmpty()) {
+            "Der Forschungsstapel ist leer."
+        }
+
+        // Entfernt die oberste Karte des gegnerischen Forschungsstapels.
+        val removedCard = researchStack.pop()
+
+        // Legt die entfernte Karte auf den Ablagestapel.
+        game.discardStack.push(removedCard)
+
+        // Zieht die Kosten der Aktion von den Aktionspunkten ab.
+        faculty.actionPoints -= 2
+
+        logAction(faculty, "Konkurrenz Ausbremzen")
+
+        onAllRefreshables { refreshAfterAction() }
+    }
+
+
+
+    /**
+     * Hängt eine ausgeführte Spielaktion an das Protokoll des laufenden Spiels an.
+     *
+     * Das Format lautet `Name: Beschreibung`; ältere Einträge bleiben unverändert
+     * vor dem neuen Eintrag stehen. Diese Methode verändert keine Karten,
+     * Aktionspunkte oder Zugreihenfolge und löst selbst keinen Refresh aus.
+     * Ausführende Aktionsmethoden protokollieren nach ihrer Zustandsänderung und
+     * vor dem anschließenden Refresh. Verdeckte Karten müssen dabei geheim bleiben.
+     *
+     * @param faculty Fakultät, die die beschriebene Aktion ausgeführt hat.
+     * @param actionDescription Beschreibung der bereits ausgeführten Aktion.
+     * @throws IllegalStateException wenn kein Spiel läuft.
+     */
+    fun logAction(faculty: Faculty, actionDescription: String) {
+        val game = checkNotNull(rootService.currentGame) { "Es läuft kein Spiel." }
+        game.log.add("${faculty.name}: $actionDescription")
+    }
 
     /** Die gezogenen Karten (1 oder 2), von denen der Spieler bei "Strategie anpassen" eine behält. */
     private var drawnCards: List<ResearchCard> = emptyList()
+
+    /** Ob die Kartenauswahl fuer Strategie anpassen noch offen ist. */
+    val isAdjustingStrategy: Boolean
+        get() = drawnCards.isNotEmpty()
+
 
     /**
      * Ticket #20: Strategie anpassen, Teil 1 (User Story 7).
@@ -21,6 +110,7 @@ class PlayerActionService(val rootService: RootService) : AbstractRefreshingServ
      * Liegt nur noch eine Karte auf dem Nachziehstapel, wird nur diese gezogen und
      * muss behalten werden. Danach muss [finishAdjustStrategy] aufgerufen werden.
      * Der Aktionspunkt wird erst am Ende der Spielaktion in [finishAdjustStrategy] abgezogen.
+     * Erst der erfolgreiche Abschluss wird als eine Aktion protokolliert.
      *
      * @param discardCard Handkarte, die abgeworfen wird
      * @return die gezogenen Karten (1 oder 2), aus denen eine behalten wird
@@ -57,6 +147,8 @@ class PlayerActionService(val rootService: RootService) : AbstractRefreshingServ
      *
      * Der Spieler behält eine der gezogenen Karten, die andere (falls vorhanden) wird
      * abgeworfen. Am Ende der Spielaktion wird 1 Aktionspunkt abgezogen.
+     * Der Abschluss wird genau einmal vor dem Refresh protokolliert; die
+     * Identität der behaltenen Handkarte wird dabei nicht veröffentlicht.
      *
      * @param keepCard die gezogene Karte, die behalten wird
      *
@@ -78,44 +170,161 @@ class PlayerActionService(val rootService: RootService) : AbstractRefreshingServ
 
         // Ende der Spielaktion: 1 Aktionspunkt abziehen und GUI aktualisieren.
         faculty.actionPoints -= 1
+        logAction(faculty, "Strategie anpassen")
         onAllRefreshables { refreshAfterAction() }
     }
 
     /**
-     * Publiziert die Karten eines Forschungsstapels für die aktive Fakultät in einem bestimmten Teilgebiet.
-     * Überprüft die Voraussetzungen (Aktionspunkte und Kartenanzahl), verschiebt die Karten auf den
-     * Publikationsstapel, berechnet die Punkte inklusive eventuellem Erstpublikations-Bonus (+1) und zieht die Aktionspunkte ab.
+     * Ticket #21: Literatur nutzen (User Story 8).
      *
-     * @param suit Die Farbe des Teilgebiets (CardSuit), dessen Forschungsstapel publiziert werden soll.
+     * Kostet 2 Aktionspunkte. Der Spieler nimmt eine beliebige Karte aus der zentralen
+     * Literatur und legt sie auf seinen passenden Stapel (Forschungsgebiet der Karte).
+     * Die übrigen Karten rücken lückenlos zusammen, die Reihenfolge bleibt erhalten.
+     * Die erfolgreiche Aktion wird vor dem Refresh protokolliert.
+     *
+     * @param literatureCard Karte aus der zentralen Literatur
+     *
+     * @throws IllegalStateException wenn kein Spiel läuft oder Aktionspunkte fehlen
+     * @throws IllegalArgumentException wenn [literatureCard] nicht in der zentralen Literatur liegt
      */
-
-    fun publishResearch(suit: CardSuit){
+    fun useLiterature(literatureCard: ResearchCard) {
         val game = checkNotNull(rootService.currentGame) { "Es läuft kein Spiel." }
         val faculty = game.faculties[game.facultyAtTurn]
 
-        //überprüfen, ob der Spieler spielen darf
+        // Die Aktion wird bei fehlenden Aktionspunkten verhindert.
+        check(faculty.actionPoints >= 2) { "Nicht genug Aktionspunkte." }
+        require(game.centralLiterature.any { it === literatureCard }) {
+            "Die Karte liegt nicht in der zentralen Literatur."
+        }
+
+        // 2 AP abziehen, Karte nehmen (die Liste rückt lückenlos zusammen)
+        // und auf den passenden Stapel legen.
+        faculty.actionPoints -= 2
+        game.centralLiterature.remove(literatureCard)
+        faculty.researchActivity.getValue(literatureCard.suit).push(literatureCard)
+        logAction(faculty, "Literatur nutzen")
+        onAllRefreshables { refreshAfterAction() }
+    }
+
+    /**
+     * Ticket #24: Gain a new idea.
+     *
+     * The current faculty draws one card from the draw stack.
+     * The action costs one action point.
+     * A successful action is logged before refreshing the view, without revealing
+     * the identity of the newly drawn private card.
+     *
+     * @throws IllegalStateException if no game is running,
+     * the faculty has insufficient action points,
+     * the hand is full, or the draw stack is empty.
+     */
+    fun gainNewIdea() {
+        val game = checkNotNull(rootService.currentGame) {
+            "No game is currently running."
+        }
+
+        val faculty = game.faculties[game.facultyAtTurn]
+
+        check(faculty.actionPoints >= 1) {
+            "Not enough action points."
+        }
+
+        check(faculty.handCards.size < 6) {
+            "Your hand is already full."
+        }
+
+        check(!game.drawStack.isEmpty()) {
+            "The draw pile is empty."
+        }
+
+        val newCard = game.drawStack.pop()
+
+        faculty.handCards.add(newCard)
+        faculty.actionPoints -= 1
+
+        logAction(faculty, "Neue Idee gewinnen")
+
+        onAllRefreshables { refreshAfterAction() }
+    }
+
+    /**
+     * Führt die Aktion "Forschung vorantreiben" aus.
+     *
+     * Legt eine Handkarte für einen Aktionspunkt auf den passenden Forschungsstapel.
+     * Ist der Nachziehstapel nicht leer, kommt seine oberste Karte ans Ende der
+     * zentralen Literatur. Bei sechs Literaturkarten wandert die älteste auf
+     * den Ablagestapel. Bei leerem Nachziehstapel bleibt die Literatur unverändert.
+     *
+     * @param handCard Die Forschungskarte, die ausgespielt werden soll.
+     * @throws IllegalStateException wenn kein Spiel läuft, ein Aktionspunkt fehlt
+     * oder die laufende Strategieauswahl noch nicht abgeschlossen ist.
+     * @throws IllegalArgumentException wenn die Karte nicht auf der aktiven Hand liegt.
+     */
+    fun advancedResearch(handCard: ResearchCard) {
+        val game = checkNotNull(rootService.currentGame) { "Es läuft kein Spiel." }
+        val faculty = checkNotNull(game.faculties.getOrNull(game.facultyAtTurn)) {
+            "Der aktive Spieler ist ungültig."
+        }
+
+        check(!isAdjustingStrategy) { "Schließe zuerst Strategie anpassen ab." }
+        check(faculty.actionPoints >= 1) { "Nicht genug Aktionspunkte." }
+        check(game.centralLiterature.size <= 6) {
+            "Die zentrale Literatur darf höchstens sechs Karten enthalten."
+        }
+
+        val handIndex = faculty.handCards.indexOfFirst { it === handCard }
+        require(handIndex >= 0) {
+            "Die Karte befindet sich nicht auf der Hand des Spielers."
+        }
+        val researchPile = faculty.researchActivity.getValue(handCard.suit)
+
+        faculty.handCards.removeAt(handIndex)
+        researchPile.push(handCard)
+
+        if (!game.drawStack.isEmpty()) {
+            if (game.centralLiterature.size == 6) {
+                game.discardStack.push(game.centralLiterature.removeAt(0))
+            }
+            game.centralLiterature.add(game.drawStack.pop())
+        }
+
+        faculty.actionPoints -= 1
+        logAction(faculty, "Forschung vorantreiben")
+        onAllRefreshables { refreshAfterAction() }
+    }
+
+    /** Führt „Forschung vorantreiben“ für die ausgewählte Handkarte aus. */
+    fun advanceResearch(researchCard: ResearchCard) {
+        advancedResearch(researchCard)
+    }
+
+    /**
+     * Publiziert den Forschungsstapel eines Teilgebiets als eine Kartengruppe.
+     *
+     * Die Aktion kostet zwei AP und erfordert mindestens zwei Karten.
+     * Die erste Publikation eines Teilgebiets bringt einen zusätzlichen Punkt.
+     *
+     * @param suit Teilgebiet des Forschungsstapels.
+     * @throws IllegalStateException wenn die Aktion im aktuellen Zustand nicht erlaubt ist.
+     */
+    fun publishResearch(suit: CardSuit) {
+        val game = checkNotNull(rootService.currentGame) { "Es läuft kein Spiel." }
+        val faculty = checkNotNull(game.faculties.getOrNull(game.facultyAtTurn)) {
+            "Der aktive Spieler ist ungültig."
+        }
+
+        check(!isAdjustingStrategy) { "Schließe zuerst Strategie anpassen ab." }
         check(faculty.actionPoints >= 2) { "Nicht genug Aktionspunkte." }
 
-        val researchStack = checkNotNull(faculty.researchActivity[suit]) { "Forschungsgebiet existiert nicht." }
+        val researchStack = checkNotNull(faculty.researchActivity[suit]) {
+            "Forschungsgebiet existiert nicht."
+        }
         val cardCount = researchStack.size
         check(cardCount >= 2) { "Der Forschungsstapel muss mindestens 2 Karten enthalten." }
 
-        //überprüfen, ob das die erste Publikation ist
         val isFirstPublication = game.faculties.none { otherFaculty ->
-            otherFaculty.publications.flatten().any { it.suit == suit }
+            otherFaculty.publications.any { publication -> publication.any { it.suit == suit } }
         }
-
-        // Karten verschieben
-        // wir nehmen alle Karten nacheinander herunter
-        // und packen sie in eine Liste
-
-        val cardsToPublish = mutableListOf<ResearchCard>()
-        while (researchStack.size > 0) {
-            cardsToPublish.add(researchStack.pop())
-        }
-        faculty.publications.add(cardsToPublish.toList())
-
-        //punkte berechnen
         val basePoints = when (cardCount) {
             2 -> 3
             3 -> 5
@@ -123,25 +332,12 @@ class PlayerActionService(val rootService: RootService) : AbstractRefreshingServ
             else -> 9
         }
 
-        val totalPoints = basePoints + if (isFirstPublication) 1 else 0
-        faculty.researchPoints += totalPoints
-
-        //Aktionspunkte abziehen
+        val publication = List(cardCount) { researchStack.pop() }
+        faculty.publications.add(publication)
+        faculty.researchPoints += basePoints + if (isFirstPublication) 1 else 0
         faculty.actionPoints -= 2
+
+        logAction(faculty, "Forschung publizieren")
         onAllRefreshables { refreshAfterAction() }
-
     }
-
-
-
-
-
-
-
-
-
-
-
-
-
 }

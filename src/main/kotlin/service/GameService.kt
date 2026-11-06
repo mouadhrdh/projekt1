@@ -1,9 +1,9 @@
 package service
-
+import entity.CardSuit
 import entity.Faculty
 import entity.FacultyGame
 
- /**
+/**
  * Service-Klasse für den Spielablauf (Spielstart, Zugwechsel, Spielende).
 
  */
@@ -11,12 +11,16 @@ class GameService(private val rootService: RootService) : AbstractRefreshingServ
 
     /**
      * Ticket #14: Spieler konfigurieren (User Story 1).
+     * Ticket #15: Spielreihenfolge auswählen (User Story 2).
      * @param playerNames Namen der Spieler (2 bis 4, nicht leer, eindeutig)
+     * @param turnOrder gewünschte Spielreihenfolge (jeder Spieler genau einmal),
+     * Standard ist die Reihenfolge von [playerNames]
      *
      * @throws IllegalArgumentException wenn die Spieleranzahl nicht zwischen
      * 2 und 4 liegt, ein Name leer ist oder ein Name doppelt vorkommt
+     * oder die Reihenfolge nicht jeden Spieler genau einmal enthält
      */
-    fun startNewGame(playerNames: List<String>) {
+    fun startNewGame(playerNames: List<String>, turnOrder: List<String> = playerNames) { // #15
         // Das Spiel darf nur mit 2 bis 4 Spielern gestartet werden.
         require(playerNames.size in 2..4) { "Es müssen 2 bis 4 Spieler teilnehmen." }
 
@@ -27,36 +31,124 @@ class GameService(private val rootService: RootService) : AbstractRefreshingServ
         // ... und müssen eindeutig sein.
         require(playerNames.toSet().size == playerNames.size) { "Spielernamen müssen eindeutig sein." }
 
-        // Pro Spielername wird eine Fakultät erstellt.
-        val faculties = playerNames.map { Faculty(it) }.toMutableList()
+        // #15: Jeder Spieler kommt in der gewünschten Reihenfolge genau einmal vor.
+        require(turnOrder.size == playerNames.size && turnOrder.toSet() == playerNames.toSet()) {
+            "Die Reihenfolge muss jeden Spieler genau einmal enthalten."
+        }
+
+        // Pro Spielername wird eine Fakultät erstellt (#15: in der gewünschten Reihenfolge).
+        val faculties = turnOrder.map { Faculty(it) }.toMutableList() // #15
 
         // Neues Spiel erzeugen und im RootService speichern.
         rootService.currentGame = FacultyGame(faculties)
     }
 
-     fun determineWinners(): List<Pair<Int, Faculty>>{
-         val aktuellesSpiel = rootService.currentGame ?: return emptyList()
-         val alleSpieler = aktuellesSpiel.faculties
+    /**
+     * Ordnet die Fakultäten nach ihren bereits berechneten Forschungspunkten.
+     * Gleiche Punktzahlen erhalten denselben Rang. Die nächste unterschiedliche
+     * Punktzahl erhält den darauffolgenden Rang.
+     *
+     * @return Rang und Fakultät für jeden Spieler oder eine leere Liste ohne Spiel.
+     */
+    fun determineWinners(): List<Pair<Int, Faculty>> {
+        val game = rootService.currentGame ?: return emptyList()
+        val sortedFaculties = game.faculties.sortedByDescending { it.researchPoints }
+        var rank = 0
+        var previousPoints: Int? = null
+        return sortedFaculties.map { faculty ->
+            if (faculty.researchPoints != previousPoints) {
+                rank++
+                previousPoints = faculty.researchPoints
+            }
+            rank to faculty
+        }
 
-         val sortierteSpieler = alleSpieler.sortedByDescending() {it.researchPoints} //Spieler nach punkte sortieren
+    }
+        /** Berechnet die zusätzlichen Forschungspunkte am Spielende. */
+    fun calculateFinalScore() {
+        val game = checkNotNull(rootService.currentGame)
 
-         val rangliste = mutableListOf<Pair<Int,Faculty>>()
-         var aktuellerRang = 1
+        for (faculty in game.faculties) {
+            val publishedCards = faculty.publications.flatten()
 
-         for (i in sortierteSpieler.indices) { // Liste durchgehen und Ränge zuweisen
-             val spieler = sortierteSpieler[i]
+            for (suit in CardSuit.entries) {
+                val myPublishedCount = publishedCards.count { it.suit == suit }
+                val rankedCounts = game.faculties
+                    .map { other ->
+                        other.publications.sumOf { group ->
+                            group.count { it.suit == suit }
+                        }
+                    }
+                    .filter { it > 0 }
+                    .distinct()
+                    .sortedDescending()
 
-             if (i>0) {
-                 val vorigerSpieler = sortierteSpieler[i-1]
+                if (myPublishedCount == rankedCounts.firstOrNull()) {
+                    faculty.researchPoints += 5
+                } else if (myPublishedCount == rankedCounts.getOrNull(1)) {
+                    faculty.researchPoints += 2
+                }
 
-                 if (spieler.researchPoints<vorigerSpieler.researchPoints){ //wenn 2 Spieler den selben Rang haben, dann hat der nächste 1 //Rang höher
-                     aktuellerRang++
-                 }
-             }
+                if (myPublishedCount >= 8) {
+                    faculty.researchPoints += 4
+                }
+            }
 
-             rangliste.add(Pair(aktuellerRang, spieler))
-         }
-         return rangliste
-     }
+            if (CardSuit.entries.all { suit -> publishedCards.any { it.suit == suit } }) {
+                faculty.researchPoints += 3
+            }
 
- }
+            faculty.researchPoints += faculty.researchActivity.values.sumOf { it.size }
+        }
+    }
+
+    /** Beendet den Zug der aktiven Fakultät und prüft das Spielende
+     *
+     * Ist der Nachziehstapel leer, beginnt die Schlussrunde. Jede Fakultät
+     * erhält noch genau einen letzten Zug. Anschließend wird die Schlusswertug durchgeführt
+     *
+     * @throws IllegalStateException wenn kein Spiel läuft oder das Spiel bereits beendet ist
+     *
+     */
+    fun endTurn() {
+        val game = checkNotNull(rootService.currentGame)
+
+        check(game.endgameTurnsLeft != 0) {
+            "Das Spiel ist bereits beendet"
+        }
+
+        if(game.endgameTurnsLeft == -1) {
+            if(game.drawStack.isEmpty()) {
+                game.endgameTurnsLeft = game.faculties.size - 1
+            }
+        } else {
+            game.endgameTurnsLeft--
+        }
+
+        if(game.endgameTurnsLeft == 0) {
+            calculateFinalScore()
+            val ranking = determineWinners()
+            onAllRefreshables {
+                refreshAfterGameEnd(ranking)
+            }
+            return
+        }
+        game.nextFaculty()
+        startTurn()
+    }
+
+    /**
+     * Startet einen neuen Spielzug für die aktuell aktive Fakultät.
+     *
+     * Setzt die Aktionspunkte der aktiven Fakultät zurück und informiert
+     * alle registrierten Refreshables darüber, dass sich der Spielzug geändert hat.
+     *
+     * @throws IllegalStateException wenn aktuell kein Spiel läuft.
+     */
+    fun startTurn() {
+        val game = checkNotNull(rootService.currentGame)
+        game.faculties[game.facultyAtTurn].resetActionPoints()
+        onAllRefreshables { refreshAfterTurnChange() }
+    }
+
+}
