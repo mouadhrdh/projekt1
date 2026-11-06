@@ -69,6 +69,10 @@ class FacultyGameScene : BoardGameScene(
     internal var preparedDrawAnimation: SequentialAnimation? = null
         private set
 
+    /** Prepared leaf-only research timeline, accessible to lifecycle tests. */
+    internal var preparedResearchAnimation: SequentialAnimation? = null
+        private set
+
     /** Invisible first-use preparation, separate from an actual draw. */
     internal var preparedDrawWarmup: SequentialAnimation? = null
         private set
@@ -92,7 +96,21 @@ class FacultyGameScene : BoardGameScene(
     /** Only leaf image labels are animated, avoiding inherited movement on child artwork. */
     private val drawSprites = mutableListOf<Label>()
 
-    /** Counter widgets updated in place after a completed draw. */
+    /** Six persistent literature slots; unused slots remain transparent and disabled. */
+    private val literatureViews = mutableListOf<GameCardView>()
+
+    /** Compact research labels updated without reconstructing any public pile. */
+    private val researchPileWidgets = mutableMapOf<GameTarget.Research, ResearchPileWidgets>()
+
+    /** Persistent discard artwork and its empty/count captions. */
+    private var discardFace: Label? = null
+    private var discardEmptyLabel: Label? = null
+    private var discardCountLabel: Label? = null
+
+    /** In-layer deck cover hides only the newly drawn face while hand cards fly above it. */
+    private var researchDeckMask: Label? = null
+
+    /** Counter widgets updated in place after a completed draw or research action. */
     private var actionPointsLabel: Label? = null
     private var handTitleLabel: Label? = null
     private var drawCountLabel: Label? = null
@@ -113,17 +131,17 @@ class FacultyGameScene : BoardGameScene(
     /** Widgets used to update the action-button colors. */
     private val actionWidgets = mutableMapOf<GameAction, ActionWidgets>()
 
+
+    /** Publication buttons paired with whether the pile is empty. */
+
     /** Buttons opening read-only publication views. */
+
     private val publicationButtons = mutableListOf<Pair<Button, Boolean>>()
 
-    /** Invalidates a previous notice timeout when it is replaced or dismissed. */
     private var publicationNoticeVersion = 0
-
-    /** Native timeout belonging to the currently visible empty-pile notice. */
     internal var publicationNoticeDelay: DelayAnimation? = null
         private set
 
-    /** Read-only S05 notification, mounted without rebuilding the table on a click. */
     private val emptyPublicationNotice = Pane<Label>(
         posX = 260, posY = 360, width = 480, height = 120,
         visual = fill("#BFAA89", 8)
@@ -195,8 +213,6 @@ class FacultyGameScene : BoardGameScene(
      *
      * The arguments contain a stable player index and a copied card list.
      * Viewing publications must not consume AP or advance the turn.
-     * Empty piles show the local three-second notice instead, even without
-     * this callback. Nonempty piles remain unavailable while it is null.
      */
     var onPublicationsRequested: ((Int, List<List<CardFaceState>>) -> Unit)? = null
         set(value) {
@@ -208,15 +224,28 @@ class FacultyGameScene : BoardGameScene(
      * Displays a fresh snapshot and clears the previous input selection.
      *
      * Player seats depend on participant count, never on whose turn it is.
+
+     * Successful idea and research requests animate only their accepted service
+     * transition, using persistent leaf artwork above the unchanged table.
+
      * A new host snapshot interrupts any unfinished initial-deal presentation.
      * A successful idea-button request animates its one newly appended card.
+
      * Other snapshots interrupt any unfinished card presentation.
      * @param state Valid display data supplied by the host.
      */
     fun render(state: GameTableState) {
+        dismissPublicationNotice()
         val previous = tableState
         val drawRequested = waitingForRefresh && highlightedAction == GameAction.GAIN_IDEA
-        if (drawRequested && previous != null && isSingleCardDraw(previous, state)) {
+        val handIndex = (selection.selectedTarget as? GameTarget.Hand)?.index
+        val research = if (waitingForRefresh && highlightedAction == GameAction.ADVANCE_RESEARCH &&
+            previous != null && handIndex != null) {
+            ResearchTransition.from(previous, state, handIndex)
+        } else null
+        if (research != null) {
+            animateResearch(research)
+        } else if (drawRequested && previous != null && isSingleCardDraw(previous, state)) {
             animateCardDraw(state)
         } else {
             cancelGameStart()
@@ -226,7 +255,7 @@ class FacultyGameScene : BoardGameScene(
     }
 
     /**
-     * Prepares native draw animations without drawing a card or changing game data.
+     * Warms the shared draw/research animation engine without changing game data.
      *
      * Call from the host's [onSceneShown] when displaying a static initial table.
      * An animated initial deal already exercises the same animation engine.
@@ -237,7 +266,7 @@ class FacultyGameScene : BoardGameScene(
         val state = tableState ?: return
         if (drawWarmupFinished || isStartingGame || isDrawingCard || waitingForRefresh) return
         val layer = animationLayer ?: return
-        while (drawSprites.size < 6) {
+        while (drawSprites.size < 13) {
             val index = drawSprites.size
             val face = state.handCards.getOrNull(index) ?: CardFaceState(CardSuit.SPADES, CardValue.TWO)
             val sprite = literatureMover(658.0, 459.0, face).apply { opacity = 0.0 }
@@ -382,23 +411,15 @@ class FacultyGameScene : BoardGameScene(
         refreshSelectionStyles()
     }
 
-    /**
-     * Hides the empty-publication notice and invalidates its pending timeout.
-     *
-     * Call this when leaving the table. [FacultyApplication] and the preview
-     * already call it from their scene-hidden handlers. A new [render] or
-     * startup preparation also clears it. No game data, AP, action selection
-     * or other animation is changed.
-     */
+    /** Hides the empty-pile notice and invalidates its timeout. */
     fun dismissPublicationNotice() {
         publicationNoticeVersion++
         publicationNoticeDelay = null
         if (emptyPublicationNotice.isVisible) emptyPublicationNotice.isVisible = false
     }
 
-    /** Routes an existing public pile without submitting a game action. */
     private fun requestPublications(playerIndex: Int) {
-        if (isStartingGame || waitingForRefresh) return
+        if (isStartingGame || isDrawingCard || waitingForRefresh) return
         val player = tableState?.players?.getOrNull(playerIndex) ?: return
         if (player.publications.all { it.isEmpty() }) {
             showEmptyPublicationNotice()
@@ -409,7 +430,6 @@ class FacultyGameScene : BoardGameScene(
         }
     }
 
-    /** Shows S05 for three seconds; a repeated request starts a fresh timeout. */
     private fun showEmptyPublicationNotice() {
         publicationNoticeVersion++
         val version = publicationNoticeVersion
@@ -433,6 +453,12 @@ class FacultyGameScene : BoardGameScene(
         targetCards.clear()
         researchButtons.clear()
         researchHighlights.clear()
+        researchPileWidgets.clear()
+        literatureViews.clear()
+        discardFace = null
+        discardEmptyLabel = null
+        discardCountLabel = null
+        researchDeckMask = null
         actionWidgets.clear()
         publicationButtons.clear()
         nextButton = null
@@ -451,6 +477,29 @@ class FacultyGameScene : BoardGameScene(
                 isDisabled = true
             }
             animationLayer = layer
+            // Prime known hand/literature artwork at its actual start position off-screen.
+            val knownFaces = state.handCards + state.literature
+            repeat(13) { index ->
+                val face = knownFaces.getOrNull(index)
+                    ?: CardFaceState(CardSuit.SPADES, CardValue.TWO)
+                val position = when {
+                    index < state.handCards.size -> handCardX(index, state.handCards.size) to 797.0
+                    index < knownFaces.size -> literatureCardX(index - state.handCards.size) to 293.0
+                    else -> 658.0 to 459.0
+                }
+                val sprite = literatureMover(position.first, position.second, face).apply {
+                    opacity = 0.0
+                    zIndex = 3000
+                }
+                drawSprites += sprite
+                layer.add(sprite)
+            }
+            val mask = image(657.0, 455.0, 69.0, 100.0, "card-back.png").apply {
+                zIndex = 2000
+                opacity = 0.0
+            }
+            researchDeckMask = mask
+            layer.add(mask)
             addFrameComponents(layer)
             val hand = Pane<GameCardView>(
                 posX = 365, posY = 794, width = 480, height = 102,
@@ -529,6 +578,7 @@ class FacultyGameScene : BoardGameScene(
         isDrawingCard = false
         preparedStartAnimation = null
         preparedDrawAnimation = null
+        preparedResearchAnimation = null
         preparedDrawWarmup = null
         if (wasPlaying) stopAllAnimations()
     }
@@ -563,6 +613,9 @@ class FacultyGameScene : BoardGameScene(
         selection.reset()
         val hand = requireNotNull(handLayer)
         val layer = requireNotNull(animationLayer)
+        if (layer.opacity != 0.0) layer.opacity = 0.0
+        if (layer.zIndex != 1000) layer.zIndex = 1000
+        researchDeckMask?.let { if (it.opacity != 0.0) it.opacity = 0.0 }
         val previousViews = hand.components.toList()
         val cardToX = handCardX(after.handCards.lastIndex, after.handCards.size) - hand.posX
         val cardToY = 797.0 - hand.posY
@@ -585,6 +638,7 @@ class FacultyGameScene : BoardGameScene(
                     posY = fromY
                     val path = "images/card-faces/${card.suit.name.lowercase()}-${card.value.name.lowercase()}.svg"
                     if ((visual as? ImageVisual)?.path != path) visual = ImageVisual(path)
+                    if (zIndex != 3000) zIndex = 3000
                     opacity = 1.0
                 }
             } else {
@@ -599,6 +653,7 @@ class FacultyGameScene : BoardGameScene(
                 duration = 240, persist = true
             )
         }
+        drawSprites.drop(after.handCards.size).forEach { if (it.opacity != 0.0) it.opacity = 0.0 }
         previousViews.forEach { if (it.opacity != 0.0) it.opacity = 0.0 }
         instructionLabel.text = ""
         refreshSelectionStyles()
@@ -612,7 +667,7 @@ class FacultyGameScene : BoardGameScene(
                     if (view.posX != x) view.posX = x
                     if (view.opacity != 1.0) view.opacity = 1.0
                 }
-                drawSprites.forEach { if (it.opacity != 0.0) it.opacity = 0.0 }
+                layer.opacity = 0.0
                 drawAnimationRunning = false
                 isDrawingCard = false
                 preparedDrawAnimation = null
@@ -635,6 +690,7 @@ class FacultyGameScene : BoardGameScene(
             ParallelAnimation(movements)
         ).apply { onFinished = { complete() } }
         preparedDrawAnimation = timeline
+        layer.opacity = 1.0
         val ready = DelayAnimation(32).apply {
             onFinished = {
                 if (version == presentationVersion && !playAnimation(timeline)) complete()
@@ -643,6 +699,223 @@ class FacultyGameScene : BoardGameScene(
         drawAnimationRunning = true
         if (!playAnimation(ready)) complete()
     }
+
+    /** Presents only a validated, completed service update; the model is never changed here. */
+    private fun animateResearch(transition: ResearchTransition) {
+        cancelCardPresentation()
+        val version = presentationVersion
+        val hand = requireNotNull(handLayer)
+        val layer = requireNotNull(animationLayer)
+        val previousHand = hand.components.toList()
+        if (previousHand.size != transition.before.handCards.size || literatureViews.size < 6) {
+            renderFrame(transition.after)
+            return
+        }
+        isDrawingCard = true
+        waitingForRefresh = false
+        highlightedAction = null
+        layer.opacity = 0.0
+        if (layer.zIndex != 3000) layer.zIndex = 3000
+        val movements = researchMovements(transition, previousHand)
+        previousHand.forEach { if (it.opacity != 0.0) it.opacity = 0.0 }
+        if (transition.discardedLiterature != null) {
+            literatureViews.take(transition.before.literature.size).forEach {
+                if (it.opacity != 0.0) it.opacity = 0.0
+            }
+        }
+        prepareResearchLiterature(transition)
+        selection.reset()
+        instructionLabel.text = ""
+        refreshSelectionStyles()
+        var completed = false
+        val complete: () -> Unit = {
+            if (!completed && version == presentationVersion) {
+                completed = true
+                settleResearch(transition, previousHand[transition.handIndex])
+            }
+        }
+        val timeline = SequentialAnimation(ParallelAnimation(movements)).apply {
+            onFinished = { complete() }
+        }
+        preparedResearchAnimation = timeline
+        val ready = DelayAnimation(16).apply {
+            onFinished = {
+                if (version == presentationVersion && !playAnimation(timeline)) complete()
+            }
+        }
+        drawAnimationRunning = true
+        layer.opacity = 1.0
+        if (!playAnimation(ready)) complete()
+    }
+
+    /** Uses one native parallel timeline for the hand, literature and optional outgoing oldest card. */
+    private fun researchMovements(
+        transition: ResearchTransition,
+        previousHand: List<GameCardView>
+    ): List<Animation> {
+        val before = transition.before
+        val after = transition.after
+        val hand = requireNotNull(handLayer)
+        val movements = mutableListOf<Animation>()
+        val unused = drawSprites.toMutableList()
+        fun path(card: CardFaceState) =
+            "images/card-faces/${card.suit.name.lowercase()}-${card.value.name.lowercase()}.svg"
+        val plannedCards = before.handCards +
+            (if (transition.discardedLiterature == null) emptyList() else before.literature) +
+            listOfNotNull(transition.drawnCard)
+        val remainingPaths = plannedCards.groupingBy(::path).eachCount().toMutableMap()
+        fun move(card: CardFaceState, fromX: Double, fromY: Double, toX: Double, toY: Double,
+                 aboveDeck: Boolean = true) {
+            val path = path(card)
+            val remaining = requireNotNull(remainingPaths[path]) - 1
+            if (remaining == 0) remainingPaths.remove(path) else remainingPaths[path] = remaining
+            val matching = unused.filter { (it.visual as? ImageVisual)?.path == path }
+            val sprite = matching.firstOrNull { it.posX == fromX && it.posY == fromY }
+                ?: matching.firstOrNull()
+                // Never overwrite artwork still reserved for a later card in this same flight.
+                ?: unused.first { candidate ->
+                    val candidatePath = (candidate.visual as? ImageVisual)?.path
+                    val reserved = candidatePath?.let { remainingPaths[it] } ?: 0
+                    unused.count { (it.visual as? ImageVisual)?.path == candidatePath } > reserved
+                }
+            unused.remove(sprite)
+            if (sprite.posX != fromX) sprite.posX = fromX
+            if (sprite.posY != fromY) sprite.posY = fromY
+            if ((sprite.visual as? ImageVisual)?.path != path) sprite.visual = ImageVisual(path)
+            val level = if (aboveDeck) 3000 else 1000
+            if (sprite.zIndex != level) sprite.zIndex = level
+            if (sprite.opacity != 1.0) sprite.opacity = 1.0
+            movements += MovementAnimation(
+                componentView = sprite, fromX = fromX, fromY = fromY,
+                toX = toX, toY = toY, duration = 280, persist = true
+            )
+        }
+        val seat = stableSeats(before.players.size)[before.currentPlayerIndex]
+        val pile = pilePosition(seat, SUITS.indexOf(transition.card.suit), false)
+        previousHand.forEachIndexed { index, view ->
+            val remainingIndex = if (index < transition.handIndex) index else index - 1
+            val toX = if (index == transition.handIndex) pile.first.toDouble()
+                else handCardX(remainingIndex, after.handCards.size)
+            val toY = if (index == transition.handIndex) pile.second - 12.0 else 797.0
+            move(before.handCards[index], hand.posX + view.posX, hand.posY + view.posY, toX, toY)
+        }
+        if (transition.discardedLiterature != null) {
+            before.literature.forEachIndexed { index, card ->
+                val toX = if (index == 0) 771.0 else literatureCardX(index - 1)
+                val toY = if (index == 0) 459.0 else 293.0
+                move(card, literatureCardX(index), 293.0, toX, toY)
+            }
+        }
+        transition.drawnCard?.let { card ->
+            move(card, 658.0, 459.0, literatureCardX(after.literature.lastIndex), 293.0, aboveDeck = false)
+        }
+        unused.forEach { if (it.opacity != 0.0) it.opacity = 0.0 }
+        researchDeckMask?.let { mask ->
+            val opacity = if (transition.drawnCard == null) 0.0 else 1.0
+            if (mask.opacity != opacity) mask.opacity = opacity
+        }
+        return movements
+    }
+
+    /** Changes just the new face while its retained slot is still covered by the flying artwork. */
+    private fun prepareResearchLiterature(transition: ResearchTransition) {
+        val drawn = transition.drawnCard ?: return
+        if (transition.discardedLiterature != null) {
+            val oldest = literatureViews.removeAt(0)
+            literatureViews.add(oldest)
+        }
+        val destination = literatureViews[transition.after.literature.lastIndex]
+        if (destination.card != drawn) destination.card = drawn
+    }
+
+    /** Commits retained widgets after the client-side flight, without rebuilding any scene roots. */
+    private fun settleResearch(transition: ResearchTransition, playedView: GameCardView) {
+        val after = transition.after
+        val hand = requireNotNull(handLayer)
+        hand.remove(playedView)
+        targetCards.removeAll { it.first is GameTarget.Hand }
+        hand.components.forEachIndexed { index, view ->
+            val x = handCardX(index, after.handCards.size) - hand.posX
+            if (view.posX != x) view.posX = x
+            if (view.opacity != 1.0) view.opacity = 1.0
+            val target = GameTarget.Hand(index)
+            view.onCardClicked = { chooseTarget(target) }
+            targetCards += target to view
+        }
+        if (transition.drawnCard != null) settleLiterature(after)
+        val target = GameTarget.Research(after.currentPlayerIndex, transition.card.suit)
+        researchPileWidgets[target]?.let { widgets ->
+            val cards = after.players[after.currentPlayerIndex].research[transition.card.suit].orEmpty()
+            val top = cards.last()
+            widgets.top.text = top.value.toString() + top.suit
+            widgets.count.text = "${cards.size} Karten"
+            if (widgets.count.posY != widgets.y + 48.0) widgets.count.posY = widgets.y + 48.0
+        }
+        if (transition.discardedLiterature != null) {
+            discardFace?.let { face ->
+                val card = requireNotNull(after.discardTop)
+                val path = "images/card-faces/${card.suit.name.lowercase()}-${card.value.name.lowercase()}.svg"
+                if ((face.visual as? ImageVisual)?.path != path) face.visual = ImageVisual(path)
+                if (face.opacity != 1.0) face.opacity = 1.0
+            }
+            discardEmptyLabel?.let { if (it.opacity != 0.0) it.opacity = 0.0 }
+            discardCountLabel?.let {
+                it.text = "${after.discardCount} Karten"
+                if (it.opacity != 1.0) it.opacity = 1.0
+            }
+        }
+        tableState = after
+        updateCardCounters(after)
+        // One nonanimated parent-opacity change hides all movers without thirteen scene mappings.
+        animationLayer?.opacity = 0.0
+        drawAnimationRunning = false
+        isDrawingCard = false
+        preparedResearchAnimation = null
+        refreshSelectionStyles()
+    }
+
+    /** Rebinds surviving literature cards and rotates the former oldest slot into the new rightmost one. */
+    private fun settleLiterature(after: GameTableState) {
+        targetCards.removeAll { it.first is GameTarget.Literature }
+        literatureViews.forEachIndexed { index, view ->
+            val x = literatureCardX(index)
+            if (view.posX != x) view.posX = x
+            val visible = index < after.literature.size
+            val opacity = if (visible) 1.0 else 0.0
+            if (view.opacity != opacity) view.opacity = opacity
+            if (visible) {
+                val target = GameTarget.Literature(index)
+                view.onCardClicked = { chooseTarget(target) }
+                targetCards += target to view
+            } else {
+                if (!view.isDisabled) view.isDisabled = true
+                view.onCardClicked = null
+            }
+        }
+    }
+
+    /** Updates only counters and flags supplied by the accepted service snapshot. */
+    private fun updateCardCounters(after: GameTableState) {
+        actionPointsLabel?.text = "Aktionspunkte: ${after.actionPoints} / 2"
+        handTitleLabel?.text = "Handkarten von ${after.players[after.currentPlayerIndex].name} " +
+            "(${after.handCards.size}/6)"
+        drawCountLabel?.let {
+            val value = "${after.drawCount} Karten"
+            if (it.text != value) it.text = value
+        }
+        lastRoundLabel?.let {
+            val value = if (after.lastRound) "Schlussrunde" else ""
+            if (it.text != value) it.text = value
+        }
+        deckLayers.forEach { (minimum, view) ->
+            val visible = after.drawCount >= minimum
+            if (view.isVisible != visible) view.isVisible = visible
+        }
+        nextButton?.let { if (it.isVisible != after.canEndTurn) it.isVisible = after.canEndTurn }
+    }
+
+    /** Shared literature slot coordinates for static cards and native leaf artwork. */
+    private fun literatureCardX(index: Int): Double = 378.0 + index * 77
 
     /**
      * Prepares one client-side timeline with stable targets for the whole deal.
@@ -839,7 +1112,7 @@ class FacultyGameScene : BoardGameScene(
                     val target = GameTarget.Research(playerIndex, suit)
                     val button = pile(
                         position.first, position.second,
-                        suitCaption(suit), cards
+                        suitCaption(suit), cards, researchTarget = target
                     ) { chooseTarget(target) }
                     researchButtons += target to button
                 }
@@ -871,8 +1144,21 @@ class FacultyGameScene : BoardGameScene(
                 tableFont(12, "#F8FFF9", Font.FontWeight.BOLD)
             ).apply { alignment = Alignment.CENTER_LEFT }
         )
-        state.literature.forEachIndexed { index, card ->
-            addTargetCard(378.0 + index * 77, 293.0, card, GameTarget.Literature(index))
+        val slotCount = if (!isStartingGame &&
+            (state.handCards.isNotEmpty() || state.literature.isNotEmpty())) 6 else state.literature.size
+        val unusedFace = CardSuit.entries.asSequence().flatMap { suit ->
+            CardValue.entries.asSequence().map { CardFaceState(suit, it) }
+        }.first { it !in state.handCards && it !in state.literature }
+        repeat(slotCount) { index ->
+            val card = state.literature.getOrNull(index)
+            val view = GameCardView(378.0 + index * 77, 293.0, card ?: unusedFace).apply {
+                opacity = if (card == null) 0.0 else 1.0
+                isDisabled = card == null
+                if (card != null) onCardClicked = { chooseTarget(GameTarget.Literature(index)) }
+            }
+            literatureViews += view
+            if (card != null) targetCards += GameTarget.Literature(index) to view
+            addFrameComponents(view)
         }
     }
 
@@ -908,15 +1194,18 @@ class FacultyGameScene : BoardGameScene(
         addFrameComponents(counter)
 
         val discard = state.discardTop
-        if (discard == null) {
-            addFrameComponents(text(751, 480, 104, 55, "0 Karten", tableFont(12)))
-        } else {
-            addFrameComponents(GameCardView(771, 459, discard))
-            addFrameComponents(
-                text(751, 563, 112, 20, state.discardCount.toString() + " Karten",
-                    tableFont(12, "#C8DFD0"))
-            )
+        val face = literatureMover(
+            771.0, 459.0, discard ?: CardFaceState(CardSuit.SPADES, CardValue.ACE)
+        ).apply { opacity = if (discard == null) 0.0 else 1.0 }
+        discardFace = face
+        val empty = text(751, 480, 104, 55, "0 Karten", tableFont(12)).apply {
+            opacity = if (discard == null) 1.0 else 0.0
         }
+        discardEmptyLabel = empty
+        val count = text(751, 563, 112, 20, state.discardCount.toString() + " Karten",
+            tableFont(12, "#C8DFD0")).apply { opacity = if (discard == null) 0.0 else 1.0 }
+        discardCountLabel = count
+        addFrameComponents(face, empty, count)
     }
 
     /** Shows the active hand with its title aligned to the box below the player marker. */
@@ -947,7 +1236,8 @@ class FacultyGameScene : BoardGameScene(
             hand.add(view)
         }
     }
-    /** Shows the two drawn cards of "Strategie anpassen" (storyboard A04). */
+
+    /** Shows the cards the player can keep during a strategy adjustment. */
     private fun drawDrawnChoices(state: GameTableState) {
         val choices = state.drawnChoices
         if (choices.isEmpty()) return
@@ -962,7 +1252,14 @@ class FacultyGameScene : BoardGameScene(
         val occupiedWidth = choices.size * 64 + (choices.size - 1) * 30
         val firstX = 591.0 - occupiedWidth / 2.0
         choices.forEachIndexed { index, card ->
-            addTargetCard(firstX + index * 94, 335.0, card, GameTarget.Drawn(index))
+            val target = GameTarget.Drawn(index)
+            val view = GameCardView(firstX + index * 94, 335.0, card)
+            view.onCardClicked = {
+                val callback = onTargetSelected
+                if (callback != null) submit { callback(GameAction.ADJUST_STRATEGY, target) }
+            }
+            targetCards += target to view
+            addFrameComponents(view)
         }
     }
 
@@ -1110,20 +1407,11 @@ class FacultyGameScene : BoardGameScene(
     private fun hasActionHandler(action: GameAction): Boolean =
         if (action == GameAction.GAIN_IDEA) onGainIdea != null else onTargetSelected != null
 
-    /** Adds a face card whose click identifies a hand or literature position. */
-    private fun addTargetCard(
-        x: Double, y: Double, card: CardFaceState, target: GameTarget
-    ) {
-        val view = GameCardView(x, y, card)
-        view.onCardClicked = { chooseTarget(target) }
-        targetCards += target to view
-        addFrameComponents(view)
-    }
-
     /** Draws a compact public pile, keeping its current top card readable. */
     private fun pile(
         x: Int, y: Int, caption: String, cards: List<CardFaceState>,
         publication: Boolean = false,
+        researchTarget: GameTarget.Research? = null,
         onClick: () -> Unit
     ): Button {
         val border = Label(
@@ -1135,6 +1423,19 @@ class FacultyGameScene : BoardGameScene(
             text = "", visual = fill(if (publication) "#705821" else "#315E50", 6, true)
         )
         val top = cards.lastOrNull()
+        val topLabel = text(
+            x + 2, y + 24, 60, 21,
+            if (top == null) "" else top.value.toString() + top.suit,
+            tableFont(16, weight = Font.FontWeight.BOLD)
+        )
+        val countLabel = text(
+            x + 1, y + (if (top == null) 28 else 48), 62, 20,
+            cards.size.toString() + " Karten",
+            tableFont(10, weight = Font.FontWeight.BOLD)
+        )
+        if (researchTarget != null) {
+            researchPileWidgets[researchTarget] = ResearchPileWidgets(topLabel, countLabel, y)
+        }
         addFrameComponents(
             border,
             button,
@@ -1142,16 +1443,8 @@ class FacultyGameScene : BoardGameScene(
                 tableFont(10, weight = Font.FontWeight.BOLD)).apply {
                 alignment = Alignment.CENTER_LEFT
             },
-            text(
-                x + 2, y + 24, 60, 21,
-                if (top == null) "" else top.value.toString() + top.suit,
-                tableFont(16, weight = Font.FontWeight.BOLD)
-            ),
-            text(
-                x + 1, y + (if (top == null) 28 else 48), 62, 20,
-                cards.size.toString() + " Karten",
-                tableFont(10, weight = Font.FontWeight.BOLD)
-            )
+            topLabel,
+            countLabel
         )
         button.onMouseClicked = { onClick() }
         return button
@@ -1293,6 +1586,9 @@ class FacultyGameScene : BoardGameScene(
         val cost: Label,
         var style: ActionStyle? = null
     )
+
+    /** Compact research widgets whose positions survive accepted actions. */
+    private data class ResearchPileWidgets(val top: Label, val count: Label, val y: Int)
 
     private companion object {
         /** Shared action positions for the disabled preparation panel and live controls. */

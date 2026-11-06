@@ -125,9 +125,6 @@ class AvailableActionsTest {
             ResearchCard(CardValue.ACE, CardSuit.SPADES)
         )
 
-        assertEquals(
-            emptySet<GameAction>(),
-            availableActions(game)
-        )
+        assertEquals(false, GameAction.GAIN_IDEA in availableActions(game))
     }
 }

@@ -244,7 +244,10 @@ class GuiContractTest {
         val state = table()
         scene.render(state)
         val restingLayer = scene.components.first() as Pane<*>
-        assertTrue(restingLayer.components.isEmpty())
+        // Hidden cached leaf sprites avoid mounting and decoding work on the first action.
+        assertTrue(restingLayer.components.all { it is Label && it.isDisabled })
+        assertTrue(restingLayer.opacity == 0.0 ||
+            componentTree(restingLayer.components).all { !it.isVisible || it.opacity == 0.0 })
 
         scene.prepareGameStart(state)
         val timeline = requireNotNull(scene.preparedStartAnimation)
@@ -264,7 +267,9 @@ class GuiContractTest {
         requireNotNull(timeline.onFinished).invoke(AnimationFinishedEvent())
 
         val finishedLayer = scene.components.first() as Pane<*>
-        assertTrue(finishedLayer.components.isEmpty())
+        assertTrue(finishedLayer.components.all { it is Label && it.isDisabled })
+        assertTrue(finishedLayer.opacity == 0.0 ||
+            componentTree(finishedLayer.components).all { !it.isVisible || it.opacity == 0.0 })
         assertTrue(finishedLayer.isDisabled)
         assertTrue(scene.components.filterIsInstance<Label>().none { label ->
             targets.any { it.componentView === label }

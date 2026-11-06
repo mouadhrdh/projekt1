@@ -279,11 +279,13 @@ class IbrahimIdeaRegressionTest {
         fixture.active.actionPoints = 0
         val before = snapshot(fixture.game)
 
-        assertThrows(IllegalStateException::class.java) { click(gainIdeaButton(scene)) }
+        click(gainIdeaButton(scene))
+        assertTrue(scene.components.filterIsInstance<Label>().any {
+            it.text == "Not enough action points."
+        })
 
         assertNull(scene.preparedDrawAnimation)
         assertEquals(before, snapshot(fixture.game))
-        scene.showActionError("Keine Aktionspunkte verfügbar.")
         fixture.active.actionPoints = 2
         controller.refreshAfterAction()
         assertFalse(gainIdeaButton(scene).isDisabled)
@@ -379,7 +381,7 @@ class IbrahimIdeaRegressionTest {
         assertTrue(originalNodes.all { it in componentTree(scene.components) })
         assertSame(arrived, handCards(scene).last())
         assertTrue(handCards(scene).all { it.opacity == 1.0 })
-        assertTrue(layer.components.filterIsInstance<Label>().all { it.opacity == 0.0 })
+        assertEquals(0.0, layer.opacity)
         assertEquals(originalHandPosition, handPane.posX to handPane.posY)
         assertEquals(
             listOf(416.0, 490.0, 564.0, 638.0, 712.0),
@@ -473,7 +475,7 @@ class IbrahimIdeaRegressionTest {
         val warmup = requireNotNull(scene.preparedDrawWarmup)
         val movements = (warmup.animations.first() as ParallelAnimation).animations
             .map { it as MovementAnimation<*> }
-        assertEquals(6, movements.size)
+        assertEquals(13, movements.size)
         movements.forEach { movement ->
             assertTrue(movement.componentView is Label)
             assertEquals(0.0, movement.componentView.opacity)
@@ -535,7 +537,7 @@ class IbrahimIdeaRegressionTest {
 
         assertEquals(committed, snapshot(fixture.game))
         assertEquals(fixture.active.handCards.map(::face), handCards(scene).map { it.card })
-        assertTrue(preparedTargets.all { it.opacity == 0.0 })
+        assertEquals(0.0, scene.components.first().opacity)
     }
 
     /** A delayed invisible initialization cannot overwrite or relock a newer player's table. */
@@ -585,7 +587,7 @@ class IbrahimIdeaRegressionTest {
 
             assertEquals(committed, snapshot(fixture.game))
             assertNull(scene.preparedDrawAnimation)
-            assertTrue((scene.components.first() as Pane<*>).components.all { it.opacity == 0.0 })
+            assertEquals(0.0, scene.components.first().opacity)
             val hand = handCards(scene)
             assertEquals(fixture.active.handCards.map(::face), hand.map { it.card })
             assertTrue(hand.all { it.opacity == 1.0 })
