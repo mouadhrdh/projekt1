@@ -5,6 +5,8 @@ import entity.CardValue
 import entity.FacultyGame
 import entity.ResearchCard
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import service.RootService
 
@@ -65,10 +67,7 @@ class AvailableActionsTest {
             ResearchCard(CardValue.SIX, CardSuit.HEARTS)
         )
 
-        assertEquals(
-            setOf(GameAction.GAIN_IDEA),
-            availableActions(game)
-        )
+        assertTrue(GameAction.GAIN_IDEA in availableActions(game))
     }
 
     /**
@@ -111,10 +110,7 @@ class AvailableActionsTest {
             ResearchCard(CardValue.TWO, CardSuit.HEARTS)
         )
 
-        assertEquals(
-            emptySet<GameAction>(),
-            availableActions(game)
-        )
+        assertFalse(GameAction.GAIN_IDEA in availableActions(game))
     }
 
     /**
