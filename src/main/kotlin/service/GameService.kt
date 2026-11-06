@@ -127,7 +127,10 @@ class GameService(private val rootService: RootService) : AbstractRefreshingServ
 
         if(game.endgameTurnsLeft == 0) {
             calculateFinalScore()
-            determineWinners()
+            val ranking = determineWinners()
+            onAllRefreshables {
+                refreshAfterGameEnd(ranking)
+            }
             return
         }
         game.nextFaculty()

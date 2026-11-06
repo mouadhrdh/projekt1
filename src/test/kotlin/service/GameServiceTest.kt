@@ -109,6 +109,50 @@ class GameServiceTest {
         assertEquals(0, game.endgameTurnsLeft)
     }
 
+
+
+    /**
+     * Prüft, dass refreshAfterGameEnd nach der Schlusswertung
+     * genau einmal mit der richtigen Rangliste aufgerufen wird.
+     */
+    @Test
+    fun endTurnRuftRefreshAfterGameEndEinmalMitRichtigerRanglisteAuf() {
+        val rootService = RootService()
+        val gameService = rootService.gameService
+        val game = createGame(rootService, 3)
+
+        // Forschungspunkte für eine eindeutige Rangliste festlegen.
+        game.faculties[0].researchPoints = 30
+        game.faculties[1].researchPoints = 20
+        game.faculties[2].researchPoints = 10
+
+        var refreshCallCount = 0
+        var receivedRanking: List<Pair<Int, Faculty>>? = null
+
+        rootService.addRefreshable(object : Refreshable {
+            override fun refreshAfterGameEnd(rangliste: List<Pair<Int, Faculty>>) {
+                refreshCallCount++
+                receivedRanking = rangliste
+            }
+        })
+
+        // Schlussrunde beenden.
+        game.endgameTurnsLeft = 1
+        gameService.endTurn()
+
+        // Genau ein Aufruf.
+        assertEquals(1, refreshCallCount)
+
+        // Richtige Rangliste: erste Fakultät Platz 1 usw.
+        val expectedRanking = listOf(
+            1 to game.faculties[0],
+            2 to game.faculties[1],
+            3 to game.faculties[2]
+        )
+
+        assertEquals(expectedRanking, receivedRanking)
+    }
+
     /**
      * Prüft, ob endTurn() eine IllegalStateException auslöst,
      * wenn das Spiel bereits beendet wurde.
