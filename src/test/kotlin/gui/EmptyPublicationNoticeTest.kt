@@ -278,7 +278,7 @@ class EmptyPublicationNoticeTest {
         val centerY = caption.posY + caption.height / 2
         return scene.components.filterIsInstance<Button>().single {
             centerX >= it.posX && centerX <= it.posX + it.width &&
-                    centerY >= it.posY && centerY <= it.posY + it.height
+                centerY >= it.posY && centerY <= it.posY + it.height
         }
     }
 
