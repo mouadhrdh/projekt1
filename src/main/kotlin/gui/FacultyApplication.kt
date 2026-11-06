@@ -52,7 +52,10 @@ class FacultyApplication : BoardGameApplication(
             pendingGameStart = null
             start?.invoke()
         }
-        gameScene.onSceneHidden = { tableVisible = false }
+        gameScene.onSceneHidden = {
+            tableVisible = false
+            gameScene.dismissPublicationNotice()
+        }
 
         background = CompoundVisual(
             ColorVisual(Color("#172C2A")),

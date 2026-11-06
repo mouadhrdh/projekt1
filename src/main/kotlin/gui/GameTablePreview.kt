@@ -35,6 +35,7 @@ private class GameTablePreviewApplication : BoardGameApplication(
         }
         val ready = scene.prepareGameStart(initialState)
         scene.onSceneShown = { ready() }
+        scene.onSceneHidden = { scene.dismissPublicationNotice() }
         showGameScene(scene)
     }
 
