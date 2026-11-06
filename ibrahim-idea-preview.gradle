@@ -1,0 +1,15 @@
+// Lokaler Sichttest; Main.kt und die gemeinsame Anwendung bleiben unverändert.
+allprojects {
+    plugins.withId('application') {
+        tasks.register('previewGainIdea', JavaExec) {
+            group = 'application'
+            description = 'Zeigt Neue Ideen gewinnen mit echten Services und festen Prüfdaten.'
+            dependsOn 'classes'
+            classpath = sourceSets.main.runtimeClasspath
+            mainClass = 'gui.IbrahimIdeaPreview'
+            if (project.hasProperty('ideaCase')) {
+                args project.property('ideaCase').toString()
+            }
+        }
+    }
+}

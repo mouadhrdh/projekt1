@@ -1,5 +1,4 @@
 package service
-
 import entity.CardSuit
 import entity.CardValue
 import entity.ResearchCard
@@ -75,122 +74,217 @@ class GameServiceTest {
 
         assertNull(rootService.currentGame)
     }
+    /**
+     * Ticket #15: Prüft, dass die gewünschte Reihenfolge beim Spielstart
+     * übernommen wird und die erste Fakultät am Zug ist.
+     */
+    @Test
+    fun testStartNewGameWithChosenOrder() {
+        val rootService = RootService()
+        rootService.gameService.startNewGame(
+            listOf("Alice", "Bob", "Charlie"),
+            listOf("Charlie", "Alice", "Bob")
+        )
 
-
+        val game = rootService.currentGame!!
+        assertEquals(listOf("Charlie", "Alice", "Bob"), game.faculties.map { it.name })
+        assertEquals(0, game.facultyAtTurn)
+    }
 
     /**
-     * Hilfsmethode zum Starten eines neuen Spiels mit einer variablen Anzahl an Spielern für die Wertungs-Tests.
-     *
-     * @param players Die Namen der teilnehmenden Spieler.
-     * @return Ein initialisiertes [RootService]-Objekt mit laufendem Spiel.
+     * Ticket #15: Prüft, dass ohne Angabe einer Reihenfolge die Reihenfolge
+     * der Namensliste gilt.
      */
-    private fun setupScoringGame(vararg players: String): RootService{
+    @Test
+    fun testStartNewGameDefaultOrder() {
+        val rootService = RootService()
+        rootService.gameService.startNewGame(listOf("Alice", "Bob"))
+
+        val names = rootService.currentGame!!.faculties.map { it.name }
+        assertEquals(listOf("Alice", "Bob"), names)
+    }
+
+    /**
+     * Ticket #15: Prüft, dass in der Reihenfolge jeder Spieler genau einmal
+     * vorkommen muss und bei Fehlern kein Spiel entsteht.
+     */
+    @Test
+    fun testStartNewGameInvalidOrder() {
+        val rootService = RootService()
+        val players = listOf("Alice", "Bob", "Charlie")
+
+        // Ein Spieler fehlt in der Reihenfolge
+        assertThrows(IllegalArgumentException::class.java) {
+            rootService.gameService.startNewGame(players, listOf("Alice", "Bob"))
+        }
+
+        // Ein Spieler kommt doppelt vor
+        assertThrows(IllegalArgumentException::class.java) {
+            rootService.gameService.startNewGame(players, listOf("Alice", "Alice", "Bob"))
+        }
+
+        // Ein unbekannter Spieler steht in der Reihenfolge
+        assertThrows(IllegalArgumentException::class.java) {
+            rootService.gameService.startNewGame(players, listOf("Alice", "Bob", "Dave"))
+        }
+
+        assertNull(rootService.currentGame)
+    }
+
+    /**
+     * Hilfsmethode zum Starten eines neuen Spiels mit einer variablen Anzahl an Spielern.
+     * Wird genutzt, um schnell und flexibel einen Spielzustand für die Tests aufzubauen.
+     *
+     * @param players Die Namen der teilnehmenden Fakultäten/Spieler.
+     * @return Ein initialisiertes [RootService]-Objekt mit einem laufenden Spiel.
+     */
+    private fun setupScoringGame(vararg players: String): RootService {
         val rootService = RootService()
         rootService.gameService.startNewGame(players.toList())
         return rootService
     }
 
     /**
-     * Testet, ob unpublizierte Karten auf den Forschungsstapeln korrekt mit 1 Punkt pro Karte gezählt werden.
+     * Testet die Ermittlung der Rangliste bei eindeutigen Punktzahlen.
+     * Überprüft, ob die Fakultäten korrekt absteigend nach Punkten sortiert
+     * und mit den richtigen Platzierungen (Rang 1, 2 und 3) versehen werden.
      */
     @Test
+    fun testdetermineWinnersNoTies() {
+        val rootService = setupScoringGame("Alice", "Bob", "Charlie")
+        val game = rootService.currentGame!!
+
+        game.faculties[0].researchPoints = 15 //Alice
+        game.faculties[1].researchPoints = 5 // Bob
+        game.faculties[2].researchPoints = 10 //Charlie
+
+        val winners = rootService.gameService.determineWinners()
+        assertEquals(3, winners.size)
+
+        assertEquals(1, winners[0].first)
+        assertEquals("Alice", winners[0].second.name)
+
+        assertEquals(2, winners[1].first)
+        assertEquals("Charlie", winners[1].second.name)
+
+        assertEquals(3, winners[2].first)
+        assertEquals("Bob", winners[2].second.name)
+    }
+
+    /**
+     * Testet die Ermittlung der Rangliste bei Punktegleichständen.
+     * Überprüft, ob Spieler mit derselben Punktzahl den exakt gleichen Rang erhalten
+     * und der darauffolgende Spieler den korrekten nächsten Rang bekommt.
+     */
+    @Test
+    fun testdetermineWinnersWithTie() {
+        val rootService = setupScoringGame("Alice", "Bob", "Charlie", "David")
+        val game = rootService.currentGame!!
+
+        game.faculties[0].researchPoints = 10 //Alice
+        game.faculties[1].researchPoints = 10 //Bob
+        game.faculties[2].researchPoints = 5 //Charlie
+        game.faculties[3].researchPoints = 5 //David
+
+        val winners = rootService.gameService.determineWinners()
+
+        assertEquals(4, winners.size)
+
+        assertEquals(1, winners[0].first)
+        assertEquals(10, winners[0].second.researchPoints)
+        assertEquals(1, winners[1].first)
+        assertEquals(10, winners[1].second.researchPoints)
+
+        assertEquals(2, winners[2].first)
+        assertEquals(5, winners[2].second.researchPoints)
+        assertEquals(2, winners[3].first)
+        assertEquals(5, winners[3].second.researchPoints)
+    }
+
+    /**
+     * Testet das Verhalten der Gewinnermittlung, wenn aktuell gar kein Spiel läuft.
+     * Es wird erwartet, dass die Funktion sicherheitshalber eine leere Liste zurückgibt,
+     * anstatt abzustürzen.
+     */
+    @Test
+    fun testdetermineWinnersNoGame() {
+        val rootService = RootService()
+
+        val winners = rootService.gameService.determineWinners()
+
+        assertTrue(winners.isEmpty())
+    }
+        @Test
     fun testStartedResearchPoints() {
         val rootService = setupScoringGame("Alice", "Bob")
         val faculty = rootService.currentGame!!.faculties[0]
+        val stack = faculty.researchActivity.getValue(CardSuit.SPADES)
 
-        faculty.researchActivity[CardSuit.SPADES]!!.push(ResearchCard(CardValue.ACE, CardSuit.SPADES))
-        faculty.researchActivity[CardSuit.SPADES]!!.push(ResearchCard(CardValue.TWO, CardSuit.SPADES))
-        faculty.researchActivity[CardSuit.SPADES]!!.push(ResearchCard(CardValue.THREE, CardSuit.SPADES))
+        stack.push(ResearchCard(CardValue.ACE, CardSuit.SPADES))
+        stack.push(ResearchCard(CardValue.TWO, CardSuit.SPADES))
+        stack.push(ResearchCard(CardValue.THREE, CardSuit.SPADES))
 
         rootService.gameService.calculateFinalScore()
 
         assertEquals(3, faculty.researchPoints)
     }
 
-    /**
-     * Testet die Regel der "breiten Aufstellung" (+3 Punkte für Publikationen in allen 4 Teilgebieten)
-     * sowie die Mehrheiten-Berechnung.
-     */
     @Test
     fun testBroadPositioning() {
         val rootService = setupScoringGame("Alice", "Bob")
         val faculty = rootService.currentGame!!.faculties[0]
+        val opponent = rootService.currentGame!!.faculties[1]
 
-        CardSuit.values().forEach { suit ->
-            faculty.publications.add(ResearchCard(CardValue.ACE, suit))
+        CardSuit.entries.forEach { suit ->
+            faculty.publications.add(listOf(ResearchCard(CardValue.ACE, suit)))
         }
 
         rootService.gameService.calculateFinalScore()
 
-        //in alle 4 felder publiziert und am meisten in alle 4 publiziert 3 + 4 * 5 = 23
         assertEquals(23, faculty.researchPoints)
+        assertEquals(0, opponent.researchPoints)
 
-        //hier nur in 3
-        val rootService2 = setupScoringGame("Alice", "Bob")
-        val faculty2 = rootService2.currentGame!!.faculties[0]
-        faculty2.publications.add(ResearchCard(CardValue.ACE, CardSuit.SPADES))
-        faculty2.publications.add(ResearchCard(CardValue.ACE, CardSuit.HEARTS))
-        faculty2.publications.add(ResearchCard(CardValue.ACE, CardSuit.DIAMONDS))
+        val secondGame = setupScoringGame("Alice", "Bob")
+        val secondFaculty = secondGame.currentGame!!.faculties[0]
+        listOf(CardSuit.SPADES, CardSuit.HEARTS, CardSuit.DIAMONDS).forEach { suit ->
+            secondFaculty.publications.add(listOf(ResearchCard(CardValue.ACE, suit)))
+        }
 
-        rootService2.gameService.calculateFinalScore()
+        secondGame.gameService.calculateFinalScore()
 
-        //nur in 3 gebiete am meisten publiziert
-        assertEquals(15, faculty2.researchPoints)
+        assertEquals(15, secondFaculty.researchPoints)
     }
 
-    /**
-     * Testet den "Forschungsschwerpunkt" (Zusatzpunkte bei 8 oder mehr Karten in einem Gebiet).
-     */
     @Test
     fun testResearchFocus() {
         val rootService = setupScoringGame("Alice", "Bob")
         val faculty = rootService.currentGame!!.faculties[0]
-
-        repeat(8) {
-            faculty.publications.add(ResearchCard(CardValue.ACE, CardSuit.SPADES))
+        val cards = CardValue.entries.take(8).map { value ->
+            ResearchCard(value, CardSuit.SPADES)
         }
+        faculty.publications.addAll(cards.chunked(4))
+
         rootService.gameService.calculateFinalScore()
-        // 4 punkte für 8 oder mehr karten
-        // 5 punkte für erster platz in Spades
+
         assertEquals(9, faculty.researchPoints)
     }
 
-    /**
-     * Testet die Sichtbarkeits-Mehrheiten und den korrekten Umgang mit Gleichständen
-     * zwischen mehreren Spielern.
-     */
     @Test
     fun testVisibilityMajorityAndTies() {
         val rootService = setupScoringGame("Alice", "Bob", "Charlie")
-        val game = rootService.currentGame!!
-        val alice = game.faculties[0]
-        val bob = game.faculties[1]
-        val charlie = game.faculties[2]
-
-        // Alice und Bob haben beide 4 karten in Spades publiziert, Charlie nur 3
-        repeat(4) { alice.publications.add(ResearchCard(CardValue.ACE, CardSuit.SPADES)) }
-        repeat(4) { bob.publications.add(ResearchCard(CardValue.ACE, CardSuit.SPADES)) }
-        repeat(3) { charlie.publications.add(ResearchCard(CardValue.ACE, CardSuit.SPADES)) }
-
-        charlie.publications.add(ResearchCard(CardValue.ACE, CardSuit.HEARTS))
+        val (alice, bob, charlie) = rootService.currentGame!!.faculties
+        val spades = CardValue.entries.map { value ->
+            ResearchCard(value, CardSuit.SPADES)
+        }
+        alice.publications.add(spades.take(4))
+        bob.publications.add(spades.drop(4).take(4))
+        charlie.publications.add(spades.drop(8).take(3))
+        charlie.publications.add(listOf(ResearchCard(CardValue.ACE, CardSuit.HEARTS)))
 
         rootService.gameService.calculateFinalScore()
 
-        //beide teilen 1. platz und bekommen 5 punkte
         assertEquals(5, alice.researchPoints)
         assertEquals(5, bob.researchPoints)
-
-        //platz 2 in Spades und platz 1 in Hearts
         assertEquals(7, charlie.researchPoints)
     }
 }
-
-
-
-
-
-
-
-
-
-
