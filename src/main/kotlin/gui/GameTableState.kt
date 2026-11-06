@@ -136,7 +136,8 @@ class GameTableState(
     val actionPoints: Int,
     val lastRound: Boolean = false,
     availableActions: Set<GameAction> = emptySet(),
-    val canEndTurn: Boolean = false
+    val canEndTurn: Boolean = false,
+    drawnChoices: List<CardFaceState> = emptyList()
 ) {
     /** Copy of the public player information in stable player order. */
     val players: List<PlayerTableState> = players.toList()
@@ -149,10 +150,15 @@ class GameTableState(
 
     /** Copied action availability supplied by the host. */
     val availableActions: Set<GameAction> = availableActions.toSet()
+    /** Copy of the cards offered by "Strategie anpassen"; empty outside that choice. */
+    val drawnChoices: List<CardFaceState> = drawnChoices.toList()
 
     init {
         require(this.players.size in 2..4) {
             "The game table displays between two and four players."
+        }
+        require(this.drawnChoices.size <= 2) {
+            "At most two drawn cards can be offered."
         }
         require(currentPlayerIndex in this.players.indices) {
             "The active-player index must refer to a displayed player."

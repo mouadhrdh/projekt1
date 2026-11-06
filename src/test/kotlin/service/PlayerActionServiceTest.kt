@@ -6,6 +6,7 @@ import entity.Faculty
 import entity.ResearchCard
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 
 /**
  * Testklasse für den PlayerActionService.
@@ -23,6 +24,12 @@ class PlayerActionServiceTest {
         repeat(5) { game.drawStack.push(ResearchCard(CardValue.ACE, CardSuit.SPADES)) }
         return faculty
     }
+    private fun setupGame(): RootService {
+        val rootService = RootService()
+        rootService.gameService.startNewGame(listOf("Alice", "Bob"))
+        return rootService
+    }
+
 
     /** Prüft Teil 1: Handkarte wird abgeworfen und 2 Karten gezogen, der AP wird noch nicht abgezogen. */
     @Test
@@ -140,4 +147,217 @@ class PlayerActionServiceTest {
             rootService.playerActionService.finishAdjustStrategy(ResearchCard(CardValue.KING, CardSuit.HEARTS))
         }
     }
+
+    /** Legt 6 Karten in die zentrale Literatur und gibt sie in dieser Reihenfolge zurück. */
+    private fun fillLiterature(rootService: RootService): List<ResearchCard> {
+        val cards = List(6) { ResearchCard(CardValue.values()[it], CardSuit.values()[it % 4]) }
+        rootService.currentGame!!.centralLiterature.addAll(cards)
+        return cards
+    }
+
+    /** Prüft: 2 AP werden abgezogen, die Karte liegt auf dem passenden Stapel und die Lücke schließt sich. */
+    @Test
+    fun testUseLiterature() {
+        val rootService = RootService()
+        val faculty = setupGame(rootService)
+        val game = rootService.currentGame!!
+        val cards = fillLiterature(rootService)
+        val chosen = cards[2]
+
+        rootService.playerActionService.useLiterature(chosen)
+
+        assertEquals(0, faculty.actionPoints)
+        assertSame(chosen, faculty.researchActivity.getValue(chosen.suit).peek())
+        assertEquals(5, game.centralLiterature.size)
+        assertEquals(cards.filter { it !== chosen }, game.centralLiterature)
+    }
+
+    /** Prüft, dass die Aktion mit nur 1 Aktionspunkt verhindert wird und nichts verändert. */
+    @Test
+    fun testUseLiteratureWithoutActionPoints() {
+        val rootService = RootService()
+        val faculty = setupGame(rootService, actionPoints = 1)
+        val cards = fillLiterature(rootService)
+
+        assertThrows(IllegalStateException::class.java) {
+            rootService.playerActionService.useLiterature(cards[0])
+        }
+        assertEquals(1, faculty.actionPoints)
+        assertEquals(6, rootService.currentGame!!.centralLiterature.size)
+    }
+
+    /** Prüft, dass eine Karte außerhalb der zentralen Literatur abgelehnt wird. */
+    @Test
+    fun testUseLiteratureWithForeignCard() {
+        val rootService = RootService()
+        val faculty = setupGame(rootService)
+        fillLiterature(rootService)
+
+        assertThrows(IllegalArgumentException::class.java) {
+            rootService.playerActionService.useLiterature(ResearchCard(CardValue.ACE, CardSuit.SPADES))
+        }
+        assertEquals(2, faculty.actionPoints)
+    }
+
+    /** Prüft, dass nach "Literatur nutzen" genau einmal refreshAfterAction aufgerufen wird. */
+    @Test
+    fun testUseLiteratureCallsRefresh() {
+        val rootService = RootService()
+        setupGame(rootService)
+        val cards = fillLiterature(rootService)
+        var refreshCount = 0
+        rootService.playerActionService.addRefreshable(object : Refreshable {
+            override fun refreshAfterAction() {
+                refreshCount++
+            }
+        })
+
+        rootService.playerActionService.useLiterature(cards[0])
+
+        assertEquals(1, refreshCount)
+    }
+
+
+    /**
+     * Tests that Neue Idee gewinnen successfully draws a card,
+     * adds it to the player's hand and costs one action point.
+     */
+    @Test
+    fun testGainNewIdeaSuccessfully() {
+        val rootService = RootService()
+        val faculty = setupGame(rootService, actionPoints = 1)
+
+        val game = rootService.currentGame!!
+
+        // Prepare an empty hand.
+        faculty.handCards.clear()
+
+        // Put a known card on top of the draw stack.
+        val card = ResearchCard(
+            CardValue.ACE,
+            CardSuit.SPADES
+        )
+        game.drawStack.push(card)
+
+        // Execute Neue Idee gewinnen.
+        rootService.playerActionService.gainNewIdea()
+
+        // One action point was spent.
+        assertEquals(0, faculty.actionPoints)
+
+        // The drawn card was added to the hand.
+
+        assertEquals(1, faculty.handCards.size)
+        assertTrue(faculty.handCards.contains(card))
+    }
+
+    @Test
+    fun testGainNewIdeaWithEmptyDrawStack() {
+        val rootService = setupGame()
+        val game = rootService.currentGame!!
+        val faculty = game.faculties[game.facultyAtTurn]
+
+        // Bereitet eine gültige Hand und einen Aktionspunkt vor.
+        faculty.actionPoints = 1
+        faculty.handCards.clear()
+
+        // Entfernt alle Karten vom Nachziehstapel.
+        while (!game.drawStack.isEmpty()) {
+            game.drawStack.pop()
+        }
+
+        // Ohne Nachziehkarten muss die Aktion fehlschlagen.
+        assertThrows<IllegalStateException> {
+            rootService.playerActionService.gainNewIdea()
+        }
+
+        // Prüft, dass weder Hand noch Aktionspunkte verändert wurden.
+        assertEquals(1, faculty.actionPoints)
+        assertTrue(faculty.handCards.isEmpty())
+    }
+
+    /**
+     * Tests that Neue Idee gewinnen cannot be performed
+     * when the player has no action points.
+     */
+    @Test
+    fun testGainNewIdeaWithoutActionPoints() {
+        val rootService = RootService()
+        val faculty = setupGame(rootService, actionPoints = 0)
+
+        val game = rootService.currentGame!!
+
+        faculty.handCards.clear()
+
+        val card = ResearchCard(
+            CardValue.ACE,
+            CardSuit.SPADES
+        )
+        game.drawStack.push(card)
+
+        // The action should be rejected.
+        try {
+            rootService.playerActionService.gainNewIdea()
+        } catch (_: IllegalStateException) {
+            // Expected.
+        }
+
+        // No action point was available.
+        assertEquals(0, faculty.actionPoints)
+
+        // No card was added to the hand.
+        assertEquals(0, faculty.handCards.size)
+    }
+
+    /**
+     * Tests that Neue Idee gewinnen cannot be performed
+     * when the player's hand already contains six cards.
+     */
+    @Test
+    fun testGainNewIdeaWithFullHand() {
+        val rootService = RootService()
+        val faculty = setupGame(rootService, actionPoints = 1)
+
+        val game = rootService.currentGame!!
+
+        // The setup already creates five cards.
+        // Add one more card to reach the hand limit of six.
+        faculty.handCards.add(
+            ResearchCard(
+                CardValue.KING,
+                CardSuit.CLUBS
+            )
+        )
+
+        val handSizeBefore = faculty.handCards.size
+        val actionPointsBefore = faculty.actionPoints
+
+        try {
+            rootService.playerActionService.gainNewIdea()
+        } catch (_: IllegalStateException) {
+            // Expected.
+        }
+
+        // Nothing should have changed.
+        assertEquals(handSizeBefore, faculty.handCards.size)
+        assertEquals(actionPointsBefore, faculty.actionPoints)
+    }
+
+    /** Prüft, dass "Literatur nutzen" genau einmal ins Protokoll geschrieben wird. */
+    @Test
+    fun testUseLiteratureIsLogged() {
+        val rootService = RootService()
+        val faculty = setupGame(rootService)
+        val cards = fillLiterature(rootService)
+
+        rootService.playerActionService.useLiterature(cards[0])
+
+        assertEquals(listOf("${faculty.name}: Literatur nutzen"), rootService.currentGame!!.log)
+    }
 }
+
+
+
+
+
+
