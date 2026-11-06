@@ -72,4 +72,144 @@ class GameServiceTest {
 
         assertNull(rootService.currentGame)
     }
+    /**
+     * Ticket #15: Prüft, dass die gewünschte Reihenfolge beim Spielstart
+     * übernommen wird und die erste Fakultät am Zug ist.
+     */
+    @Test
+    fun testStartNewGameWithChosenOrder() {
+        val rootService = RootService()
+        rootService.gameService.startNewGame(
+            listOf("Alice", "Bob", "Charlie"),
+            listOf("Charlie", "Alice", "Bob")
+        )
+
+        val game = rootService.currentGame!!
+        assertEquals(listOf("Charlie", "Alice", "Bob"), game.faculties.map { it.name })
+        assertEquals(0, game.facultyAtTurn)
+    }
+
+    /**
+     * Ticket #15: Prüft, dass ohne Angabe einer Reihenfolge die Reihenfolge
+     * der Namensliste gilt.
+     */
+    @Test
+    fun testStartNewGameDefaultOrder() {
+        val rootService = RootService()
+        rootService.gameService.startNewGame(listOf("Alice", "Bob"))
+
+        val names = rootService.currentGame!!.faculties.map { it.name }
+        assertEquals(listOf("Alice", "Bob"), names)
+    }
+
+    /**
+     * Ticket #15: Prüft, dass in der Reihenfolge jeder Spieler genau einmal
+     * vorkommen muss und bei Fehlern kein Spiel entsteht.
+     */
+    @Test
+    fun testStartNewGameInvalidOrder() {
+        val rootService = RootService()
+        val players = listOf("Alice", "Bob", "Charlie")
+
+        // Ein Spieler fehlt in der Reihenfolge
+        assertThrows(IllegalArgumentException::class.java) {
+            rootService.gameService.startNewGame(players, listOf("Alice", "Bob"))
+        }
+
+        // Ein Spieler kommt doppelt vor
+        assertThrows(IllegalArgumentException::class.java) {
+            rootService.gameService.startNewGame(players, listOf("Alice", "Alice", "Bob"))
+        }
+
+        // Ein unbekannter Spieler steht in der Reihenfolge
+        assertThrows(IllegalArgumentException::class.java) {
+            rootService.gameService.startNewGame(players, listOf("Alice", "Bob", "Dave"))
+        }
+
+        assertNull(rootService.currentGame)
+    }
+
+    /**
+     * Hilfsmethode zum Starten eines neuen Spiels mit einer variablen Anzahl an Spielern.
+     * Wird genutzt, um schnell und flexibel einen Spielzustand für die Tests aufzubauen.
+     *
+     * @param players Die Namen der teilnehmenden Fakultäten/Spieler.
+     * @return Ein initialisiertes [RootService]-Objekt mit einem laufenden Spiel.
+     */
+    private fun setupScoringGame(vararg players: String): RootService {
+        val rootService = RootService()
+        rootService.gameService.startNewGame(players.toList())
+        return rootService
+    }
+
+    /**
+     * Testet die Ermittlung der Rangliste bei eindeutigen Punktzahlen.
+     * Überprüft, ob die Fakultäten korrekt absteigend nach Punkten sortiert
+     * und mit den richtigen Platzierungen (Rang 1, 2 und 3) versehen werden.
+     */
+    @Test
+    fun testdetermineWinnersNoTies() {
+        val rootService = setupScoringGame("Alice", "Bob", "Charlie")
+        val game = rootService.currentGame!!
+
+        game.faculties[0].researchPoints = 15 //Alice
+        game.faculties[1].researchPoints = 5 // Bob
+        game.faculties[2].researchPoints = 10 //Charlie
+
+        val winners = rootService.gameService.determineWinners()
+        assertEquals(3, winners.size)
+
+        assertEquals(1, winners[0].first)
+        assertEquals("Alice", winners[0].second.name)
+
+        assertEquals(2, winners[1].first)
+        assertEquals("Charlie", winners[1].second.name)
+
+        assertEquals(3, winners[2].first)
+        assertEquals("Bob", winners[2].second.name)
+    }
+
+    /**
+     * Testet die Ermittlung der Rangliste bei Punktegleichständen.
+     * Überprüft, ob Spieler mit derselben Punktzahl den exakt gleichen Rang erhalten
+     * und der darauffolgende Spieler den korrekten nächsten Rang bekommt.
+     */
+    @Test
+    fun testdetermineWinnersWithTie() {
+        val rootService = setupScoringGame("Alice", "Bob", "Charlie", "David")
+        val game = rootService.currentGame!!
+
+        game.faculties[0].researchPoints = 10 //Alice
+        game.faculties[1].researchPoints = 10 //Bob
+        game.faculties[2].researchPoints = 5 //Charlie
+        game.faculties[3].researchPoints = 5 //David
+
+        val winners = rootService.gameService.determineWinners()
+
+        assertEquals(4, winners.size)
+
+        assertEquals(1, winners[0].first)
+        assertEquals(10, winners[0].second.researchPoints)
+        assertEquals(1, winners[1].first)
+        assertEquals(10, winners[1].second.researchPoints)
+
+        assertEquals(2, winners[2].first)
+        assertEquals(5, winners[2].second.researchPoints)
+        assertEquals(2, winners[3].first)
+        assertEquals(5, winners[3].second.researchPoints)
+    }
+
+    /**
+     * Testet das Verhalten der Gewinnermittlung, wenn aktuell gar kein Spiel läuft.
+     * Es wird erwartet, dass die Funktion sicherheitshalber eine leere Liste zurückgibt,
+     * anstatt abzustürzen.
+     */
+    @Test
+    fun testdetermineWinnersNoGame() {
+        val rootService = RootService()
+
+        val winners = rootService.gameService.determineWinners()
+
+        assertTrue(winners.isEmpty())
+    }
 }

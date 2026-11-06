@@ -32,7 +32,8 @@ Diese Änderung ergänzt die GUI für die spätere gemeinsame Anbindung an die S
 | `app.gameScene.onGainIdea` | Die Anfrage nach einer neuen Karte an den passenden Service übergeben. |
 | `app.gameScene.onTargetSelected` | Gewählte Aktion und angezeigtes Ziel an den vereinbarten Ablauf weiterleiten. |
 | `app.gameScene.onEndTurn` | Den gemeinsamen Zugende- und Übergabeablauf ausführen. |
-| `app.gameScene.onPublicationsRequested` | Die Leseansicht des gewählten Spielers öffnen, ohne AP-Verbrauch. |
+| `app.gameScene.onPublicationsRequested` | Die Leseansicht eines nicht leeren Publikationsstapels öffnen, ohne AP-Verbrauch. Leere Stapel behandelt die GUI selbst. |
+| `app.gameScene.dismissPublicationNotice()` | Beim Verlassen der Tischansicht den Hinweis auf einen leeren Stapel ausblenden und alte Zeitabläufe ungültig machen. In Anwendung und Vorschau bereits angeschlossen. |
 | `app.gameScene.showActionError(message)` | Eine vom Service abgelehnte Anfrage ohne Spielzustandsänderung erklären. |
 
 Die produktive `FacultyApplication` bindet die noch nicht fertigen Services nicht an und erzeugt keine Ersatzpartie. Ohne Start-Callback bleibt „Spiel starten“ deaktiviert. Die Callback-Verbindungen werden bei der gemeinsamen Integration gesetzt.
@@ -61,13 +62,21 @@ Die Produktionsansicht mit isolierten Testdaten und der echten Darstellungsanima
 
 `GameTablePreview.kt` ist ein separater Prüf-Einstieg und wird von `MainKt` nicht verwendet. Seine Callbacks erklären lediglich die ausgewählte Anfrage; sie simulieren keine Spielregeln und verändern keine Entities.
 
-## Offener eigener GUI-Teil
+## Leerer Publikationsstapel (#47)
 
-Die leere Publikationsansicht aus Aufgabe #47 ist in dieser Änderung noch nicht enthalten. Vor der Umsetzung wird der konkrete Bildschirm aus dem aktuellen Entwurf benötigt. Die direkte Figma-Abfrage war durch das Nutzungslimit gesperrt; ein Screenshot dieses Frames genügt als Arbeitsreferenz.
+Ein Klick auf einen leeren goldenen Publikationsstapel zeigt den Hinweis „Leerer Stapel“ als kleine cremefarbene Tafel über dem unveränderten Spieltisch. Der Hinweis verschwindet nach drei Sekunden automatisch. Ein weiterer Klick auf einen leeren Stapel beginnt die Anzeigedauer von Neuem. Das entspricht S05 im aktuellen GUI-Storyboard.
+
+Die Anzeige ist rein lokal und benötigt keinen Service-Callback. Aktionspunkte, Spielzustand, gewählte Aktion und Zielauswahl bleiben erhalten. Während einer Startverteilung oder einer noch nicht beantworteten Spielanfrage bleiben die Publikationsstapel gesperrt. Ein nicht leerer Stapel bleibt weiterhin über `onPublicationsRequested` angebunden; seine eigene Leseansicht gehört nicht zu #47.
+
+Ein neuer Snapshot, eine neue Startpräsentation oder das Verlassen der Szene entfernt den Hinweis. Alte Zeitabläufe dürfen eine spätere Anzeige nicht ausblenden. Die Zeitsteuerung verwendet die nicht blockierende BGW-Animation `DelayAnimation(3000)` und stoppt keine anderen Animationen. Es wird weder die Szene neu aufgebaut noch eine Spielaktion ausgeführt.
+
+Zum manuellen Prüfen `previewGameTable` starten, die Verteilung abwarten und bei einem beliebigen Spieler auf „Publ.“ klicken. Der Hinweis muss drei Sekunden erscheinen und automatisch verschwinden. Zusätzlich bei gewähltem „Strategie anpassen“ prüfen, dass dessen Markierung, Anleitung und die Anzeige „Aktionspunkte: 2 / 2“ erhalten bleiben.
+
+Der gezielte Browserlauf mit der tatsächlichen BGW-Oberfläche hat alle vier leeren Stapel geprüft. Der Hinweis verschwand jeweils automatisch nach ungefähr drei Sekunden; die gemessene sichtbare Dauer lag mit Frontend-/Backend-Kommunikation bei 3,04 bis 3,21 Sekunden. Auch eine erneute Anforderung blieb über den älteren Ablauf hinaus sichtbar. Aktionsmarkierung, Anleitung und AP blieben erhalten. Die Bildschirmbilder vor und nach dem Hinweis bei derselben gewählten Aktion waren pixelgleich. JavaScript-Ausnahmen und fehlgeschlagene Ressourcenabrufe traten nicht auf. Dieser Lauf prüfte die fertige Tischansicht; die Verteilanimation wurde dafür übersprungen.
 
 ## Prüfumfang
 
-Alle aktuellen Kotlin-Haupt- und Testquellen wurden mit dem tatsächlichen BGW 0.11 und Kotlin 2.3 für JVM 11 erfolgreich kompiliert. 41 GUI-Tests sind erfolgreich durchgelaufen. Diese Prüfung verwendete Compiler und JUnit direkt; sie ersetzt nicht die SoPra-Gradle-Prüfungen. Tests ohne Fenster prüfen Formularzustand, Zielauswahl, Verteilreihenfolge, Vertraulichkeit, native GUI-Verträge und die Trennung animierter Karten von statischen Schaltflächen. Der komplette Spielfluss wird nach der gemeinsamen Service-Anbindung getestet.
+Alle aktuellen Kotlin-Haupt- und Testquellen wurden mit dem tatsächlichen BGW 0.11 und Kotlin 2.3 für JVM 11 erfolgreich kompiliert. 49 GUI-Tests sind erfolgreich durchgelaufen, einschließlich acht neuer Prüfungen für #47. Diese Prüfung verwendete Compiler und JUnit direkt; sie ersetzt nicht die SoPra-Gradle-Prüfungen. Tests ohne Fenster prüfen Formularzustand, Zielauswahl, Verteilreihenfolge, Vertraulichkeit, native GUI-Verträge und die Trennung animierter Karten von statischen Schaltflächen. Die neuen Prüfungen decken alle vier leeren Publikationsstapel, die Drei-Sekunden-Dauer, unveränderte Aktionsauswahl und AP, wiederholte Klicks, veraltete Zeitabläufe, Szenenwechsel sowie den unveränderten Callback für nicht leere Stapel ab. Der komplette Spielfluss wird nach der gemeinsamen Service-Anbindung getestet.
 
 Zusätzlich wurde die tatsächliche BGW-Weboberfläche in Chromium mit der echten Kotlin-Vorschau und dem offiziellen WebSocket-Backend geprüft. Der Testadapter verwendet die offiziellen BGW-Bindings anstelle des eingebetteten JCEF-Fensters. Die vorherige Version reproduzierte verschobene Rahmen und doppelt verschobene Kartenrückseiten; die korrigierte Version zeigte die Literatur ohne diese Artefakte. Am Ende waren sechs Literaturkarten, fünf aktive Handkarten, 26 Nachziehkarten und eine leere Animationsschicht vorhanden. Alle sechs Aktionsrahmen lagen an ihrer vorgesehenen Position. Klicks auf „Strategie anpassen“ und „Neue Ideen gewinnen“ zeigten die erwarteten Auswahl- beziehungsweise Vorschauhinweise. Ressourcenfehler oder JavaScript-Ausnahmen traten nicht auf.
 
