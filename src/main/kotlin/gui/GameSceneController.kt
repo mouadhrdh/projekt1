@@ -15,12 +15,8 @@ import service.RootService
 class GameSceneController(
     private val rootService: RootService,
     private val scene: FacultyGameScene,
-
     private val displayState: (GameTableState) -> Unit = scene::render
-
 ) : Refreshable {
-
-    private var drawnChoices: List<ResearchCard> = emptyList()
 
     private val stopCompetitionHandler =
         StopCompetitionHandler(rootService, scene::showActionError)
@@ -39,7 +35,6 @@ class GameSceneController(
         val service = rootService.playerActionService
         val pointsBefore = faculty.actionPoints
         val strategyWasPending = service.isAdjustingStrategy
-        val choicesBefore = drawnChoices
 
         fun reportRejection(error: RuntimeException) {
             val selectedCardMoved = selectedCard != null && hand.none { it === selectedCard }
@@ -49,10 +44,8 @@ class GameSceneController(
             ) {
                 throw error
             }
-            drawnChoices = choicesBefore
             scene.showActionError(error.message ?: "Die Aktion ist momentan nicht möglich.")
         }
-
 
         try {
             val finishingStrategy = action == GameAction.ADJUST_STRATEGY && target is GameTarget.Drawn
@@ -62,9 +55,6 @@ class GameSceneController(
             reportRejection(error)
         } catch (error: IllegalStateException) {
             reportRejection(error)
-
-
-
         }
     }
 
@@ -75,15 +65,15 @@ class GameSceneController(
         selectedCard: ResearchCard?
     ) {
         val service = rootService.playerActionService
-        val unsupported = "Diese Aktion ist noch nicht mit der Service-Schicht verbunden."
+        val invalidTarget = "Die Auswahl passt nicht zur Spielaktion."
         when (action) {
             GameAction.GAIN_IDEA -> {
-                require(target == null) { unsupported }
+                require(target == null) { invalidTarget }
                 service.gainNewIdea()
             }
 
             GameAction.USE_LITERATURE -> {
-                require(target is GameTarget.Literature) { unsupported }
+                require(target is GameTarget.Literature) { invalidTarget }
                 val card = requireNotNull(game.centralLiterature.getOrNull(target.index)) {
                     "Die ausgewählte Literaturkarte ist nicht mehr verfügbar."
                 }
@@ -95,24 +85,21 @@ class GameSceneController(
                     val card = requireNotNull(selectedCard) {
                         "Die ausgewählte Handkarte ist nicht mehr verfügbar."
                     }
-                    drawnChoices = service.startAdjustStrategy(card)
-                    // Der Service meldet den Start, bevor er die Auswahl zurückgibt.
-                    refreshAfterAction()
+                    service.startAdjustStrategy(card)
                 }
 
                 is GameTarget.Drawn -> {
-                    val card = requireNotNull(drawnChoices.getOrNull(target.index)) {
+                    val card = requireNotNull(service.strategyChoices.getOrNull(target.index)) {
                         "Die ausgewählte gezogene Karte ist nicht mehr verfügbar."
                     }
-                    drawnChoices = emptyList()
                     service.finishAdjustStrategy(card)
                 }
 
-                else -> scene.showActionError(unsupported)
+                else -> scene.showActionError(invalidTarget)
             }
 
             GameAction.STOP_COMPETITION ->
-                stopCompetitionHandler.handle(requireNotNull(target) { unsupported })
+                stopCompetitionHandler.handle(requireNotNull(target) { invalidTarget })
 
             GameAction.ADVANCE_RESEARCH -> {
                 require(target is GameTarget.Hand) { "Wähle eine Handkarte für Forschung vorantreiben." }
@@ -122,7 +109,12 @@ class GameSceneController(
                 service.advanceResearch(card)
             }
 
-            else -> scene.showActionError(unsupported)
+            GameAction.PUBLISH_RESEARCH -> {
+                require(target is GameTarget.Research && target.playerIndex == game.facultyAtTurn) {
+                    GameAction.PUBLISH_RESEARCH.hint
+                }
+                service.publishResearch(target.suit)
+            }
         }
     }
 
@@ -139,15 +131,22 @@ class GameSceneController(
         return game
     }
 
+    /** Erstellt einen Snapshot für den Tisch oder eine private Kartenübergabe. */
+    internal fun tableState(showActiveHand: Boolean = true): GameTableState? {
+        val game = currentGameForDisplay() ?: return null
+        val service = rootService.playerActionService
+        return GameTableStateMapper.from(
+            game,
+            availableActions(game, service.isAdjustingStrategy),
+            canEndTurn = rootService.gameService.canEndTurn(),
+            lastRound = game.endgameTurnsLeft > 0 || (game.endgameTurnsLeft < 0 && game.drawStack.isEmpty()),
+            drawnChoices = service.strategyChoices,
+            showActiveHand = showActiveHand
+        )
+    }
+
     /** Gibt nach einer Aktion den aktuellen Spielzustand an die Anzeige weiter. */
     override fun refreshAfterAction() {
-        val game = currentGameForDisplay() ?: return
-        displayState(
-            GameTableStateMapper.from(
-                game,
-                availableActions(game, rootService.playerActionService.isAdjustingStrategy),
-                drawnChoices = drawnChoices
-            )
-        )
+        tableState()?.let(displayState)
     }
 }

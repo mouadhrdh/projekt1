@@ -5,6 +5,7 @@ import service.Refreshable
 import service.RootService
 import tools.aqua.bgw.core.BoardGameApplication
 import tools.aqua.bgw.core.Color
+import tools.aqua.bgw.core.MenuScene
 import tools.aqua.bgw.util.Font
 import tools.aqua.bgw.visual.ColorVisual
 import tools.aqua.bgw.visual.CompoundVisual
@@ -25,7 +26,7 @@ class FacultyApplication : BoardGameApplication(
     /** Shared access to the application services. */
     val rootService = RootService()
 
-    /** Start menu whose [NewGameScene.onStartGame] is connected during team integration. */
+    /** Start menu for configuring a new game. */
     val startMenuScene = NewGameScene()
 
     /** Table receiving actual display snapshots and host action callbacks. */
@@ -39,11 +40,15 @@ class FacultyApplication : BoardGameApplication(
         onQuitClicked = { exit() }
     )
 
+    private var handoverPending = false
+
+    private val hotseatScene = HotseatScene(onReadyClicked = ::confirmHandover)
+
     /** Read-only publication windows share the table's latest display snapshot. */
     private val publicationController = PublicationSceneController(
         gameScene,
-        showMenu = { showMenuScene(it, 0) },
-        closeMenu = { hideMenuScene(0) }
+        showMenu = ::showTableOverlay,
+        closeMenu = ::closeTableOverlay
     )
 
     /** Whether BGW has confirmed that the table is loaded in its frontend. */
@@ -76,15 +81,49 @@ class FacultyApplication : BoardGameApplication(
             ImageVisual("images/start-decorations.png")
         )
 
-        showMenuScene(startMenuScene)
         gameSceneController = GameSceneController(
-            rootService, gameScene, displayState = { state -> showGameTable(state) }
+            rootService, gameScene,
+            displayState = { state -> if (!handoverPending) showGameTable(state) }
         )
+        startMenuScene.onStartGame = { names, shuffleOrder ->
+            rootService.gameService.startPlayableGame(names, if (shuffleOrder) names.shuffled() else names)
+        }
+        gameScene.onEndTurn = ::onEndTurnClicked
+        gameScene.onResearchRequested = { playerName, suit, cards ->
+            showTableOverlay(ResearchPileScene(playerName, suit, cards, ::closeTableOverlay))
+        }
+        showMenuScene(startMenuScene)
+    }
+
+    /** Startet die Kartenanimation erst, wenn der Service die Partie vollständig vorbereitet hat. */
+    override fun refreshAfterGameStart() {
+        handoverPending = false
+        gameSceneController.tableState()?.let { showGameStart(it) }
+    }
+
+    /** Blendet beim Zugwechsel alle privaten Karten bis zur Bestätigung aus. */
+    override fun refreshAfterTurnChange() {
+        val state = gameSceneController.tableState(showActiveHand = false) ?: return
+        handoverPending = true
+        pendingGameStart = null
+        publicationController.update(state)
+        gameScene.renderHandover(state)
+        hotseatScene.setNextPlayer(state.players[state.currentPlayerIndex].name)
+        showMenuScene(hotseatScene, 0)
+    }
+
+    private fun confirmHandover() {
+        if (!handoverPending) return
+        val state = gameSceneController.tableState() ?: return
+        handoverPending = false
+        showGameTable(state)
     }
 
     /** Zeigt die vom Spielservice ermittelte Rangliste als Ergebnisansicht. */
     override fun refreshAfterGameEnd(rangliste: List<Pair<Int, Faculty>>) {
+        handoverPending = false
         pendingGameStart = null
+        gameSceneController.tableState(showActiveHand = false)?.let(::renderTable)
         gameoverScene.showWinners(rangliste)
         showMenuScene(gameoverScene)
     }
@@ -100,11 +139,26 @@ class FacultyApplication : BoardGameApplication(
      */
     fun showGameTable(state: GameTableState) {
         pendingGameStart = null
-        publicationController.update(state)
-        gameScene.render(state)
+        renderTable(state)
         showGameScene(gameScene)
         hideMenuScene(0)
     }
+
+    private fun renderTable(state: GameTableState) {
+        publicationController.update(state)
+        gameScene.render(state)
+    }
+
+    private fun showTableOverlay(scene: MenuScene) {
+        if (tableAllowsOverlay()) showMenuScene(scene, 0)
+    }
+
+    private fun closeTableOverlay() {
+        if (tableAllowsOverlay()) hideMenuScene(0)
+    }
+
+    private fun tableAllowsOverlay(): Boolean = !handoverPending &&
+        rootService.currentGame?.let { it.endgameTurnsLeft != 0 } == true
 
     /**
      * Shows the service's initialized game with a sequential visual deal.
@@ -158,19 +212,13 @@ class FacultyApplication : BoardGameApplication(
         }
     }
 
+    /** Gibt den Zug über den Service ab, sofern er beendet werden kann. */
     fun onEndTurnClicked() {
-        val game = rootService.currentGame ?: return
-
-        game.facultyAtTurn = (game.facultyAtTurn +1) % game.faculties.size
-
-        val currentPlayerName = game.faculties[game.facultyAtTurn].name
-
-        val hotseatScene = HotseatScene(nextPlayerName = currentPlayerName) {
-            hideMenuScene()
-
+        if (handoverPending) return
+        if (!rootService.gameService.canEndTurn()) {
+            gameScene.showActionError("Der Spielzug kann noch nicht beendet werden.")
+            return
         }
-
-        showMenuScene(hotseatScene)
+        rootService.gameService.endTurn()
     }
-
 }

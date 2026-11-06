@@ -19,6 +19,7 @@ object GameTableStateMapper {
      * @param canEndTurn Whether the host currently permits ending the turn.
      * @param lastRound Final-round status supplied by the host.
      * @param drawnChoices Cards offered by "Strategie anpassen", if any.
+     * @param showActiveHand Whether the current player's private cards and controls can be shown.
      * @return Detached display data for the existing game.
      * @throws IllegalArgumentException if the active index or display values
      * are outside the ranges required by GameTableState.
@@ -28,7 +29,8 @@ object GameTableStateMapper {
         availableActions: Set<GameAction> = emptySet(),
         canEndTurn: Boolean = false,
         lastRound: Boolean = false,
-        drawnChoices: List<ResearchCard> = emptyList()
+        drawnChoices: List<ResearchCard> = emptyList(),
+        showActiveHand: Boolean = true
     ): GameTableState {
         val faculties = game.faculties.toList()
         val activeIndex = game.facultyAtTurn
@@ -55,16 +57,16 @@ object GameTableStateMapper {
                 )
             },
             currentPlayerIndex = activeIndex,
-            handCards = active.handCards.map { it.toFaceState() },
+            handCards = if (showActiveHand) active.handCards.map { it.toFaceState() } else emptyList(),
             literature = game.centralLiterature.map { it.toFaceState() },
             drawCount = game.drawStack.size,
             discardCount = game.discardStack.size,
             discardTop = game.discardStack.peekOrNull()?.toFaceState(),
             actionPoints = active.actionPoints,
             lastRound = lastRound,
-            availableActions = availableActions,
-            canEndTurn = canEndTurn,
-            drawnChoices = drawnChoices.map { it.toFaceState() }
+            availableActions = if (showActiveHand) availableActions else emptySet(),
+            canEndTurn = showActiveHand && canEndTurn,
+            drawnChoices = if (showActiveHand) drawnChoices.map { it.toFaceState() } else emptyList()
         )
     }
 

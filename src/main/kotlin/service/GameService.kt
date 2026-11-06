@@ -1,7 +1,9 @@
 package service
 import entity.CardSuit
+import entity.CardValue
 import entity.Faculty
 import entity.FacultyGame
+import entity.ResearchCard
 
 /**
  * Service-Klasse für den Spielablauf (Spielstart, Zugwechsel, Spielende).
@@ -20,7 +22,38 @@ class GameService(private val rootService: RootService) : AbstractRefreshingServ
      * 2 und 4 liegt, ein Name leer ist oder ein Name doppelt vorkommt
      * oder die Reihenfolge nicht jeden Spieler genau einmal enthält
      */
-    fun startNewGame(playerNames: List<String>, turnOrder: List<String> = playerNames) { // #15
+    fun startNewGame(playerNames: List<String>, turnOrder: List<String> = playerNames) {
+        rootService.currentGame = createGame(playerNames, turnOrder)
+    }
+
+    /**
+     * Startet eine spielbereite Partie in der gewünschten Reihenfolge. Jede Fakultät erhält
+     * fünf Handkarten, sechs Karten bilden die zentrale Literatur, und der Rest bleibt im
+     * Nachziehstapel. Die erste Fakultät startet mit zwei Aktionspunkten.
+     *
+     * @param playerNames Namen von zwei bis vier Spielern.
+     * @param turnOrder Spielreihenfolge mit jedem Namen genau einmal.
+     * @throws IllegalArgumentException bei ungültigen Namen oder einer ungültigen Reihenfolge.
+     */
+    fun startPlayableGame(playerNames: List<String>, turnOrder: List<String> = playerNames) {
+        val game = createGame(playerNames, turnOrder)
+        val deck = CardSuit.entries.flatMap { suit ->
+            CardValue.entries.map { value -> ResearchCard(value, suit) }
+        }.shuffled()
+        deck.forEach { game.drawStack.push(it) }
+
+        repeat(5) {
+            game.faculties.forEach { it.handCards.add(game.drawStack.pop()) }
+        }
+        repeat(6) { game.centralLiterature.add(game.drawStack.pop()) }
+        game.faculties.first().resetActionPoints()
+
+        rootService.currentGame = game
+        onAllRefreshables { refreshAfterGameStart() }
+    }
+
+    /** Validiert die Spielerkonfiguration, bevor der laufende Spielzustand ersetzt wird. */
+    private fun createGame(playerNames: List<String>, turnOrder: List<String>): FacultyGame {
         // Das Spiel darf nur mit 2 bis 4 Spielern gestartet werden.
         require(playerNames.size in 2..4) { "Es müssen 2 bis 4 Spieler teilnehmen." }
 
@@ -36,11 +69,7 @@ class GameService(private val rootService: RootService) : AbstractRefreshingServ
             "Die Reihenfolge muss jeden Spieler genau einmal enthalten."
         }
 
-        // Pro Spielername wird eine Fakultät erstellt (#15: in der gewünschten Reihenfolge).
-        val faculties = turnOrder.map { Faculty(it) }.toMutableList() // #15
-
-        // Neues Spiel erzeugen und im RootService speichern.
-        rootService.currentGame = FacultyGame(faculties)
+        return FacultyGame(turnOrder.map { Faculty(it) })
     }
 
     /**
@@ -102,12 +131,22 @@ class GameService(private val rootService: RootService) : AbstractRefreshingServ
         }
     }
 
-    /** Beendet den Zug der aktiven Fakultät und prüft das Spielende
+    /** Ein laufender Zug kann enden, sobald keine legale Aktion mehr verfügbar ist. */
+    fun canEndTurn(): Boolean {
+        val game = rootService.currentGame ?: return false
+        return game.endgameTurnsLeft != 0 &&
+            game.facultyAtTurn in game.faculties.indices &&
+            !rootService.playerActionService.isAdjustingStrategy &&
+            playableActions(game).isEmpty()
+    }
+
+    /** Beendet den Zug der aktiven Fakultät und prüft das Spielende.
      *
-     * Ist der Nachziehstapel leer, beginnt die Schlussrunde. Jede Fakultät
-     * erhält noch genau einen letzten Zug. Anschließend wird die Schlusswertug durchgeführt
+     * Ist der Nachziehstapel leer, beginnt die Schlussrunde. Jede andere Fakultät
+     * erhält noch genau einen letzten Zug. Anschließend folgt die Schlusswertung.
      *
-     * @throws IllegalStateException wenn kein Spiel läuft oder das Spiel bereits beendet ist
+     * @throws IllegalStateException wenn kein Spiel läuft, die Partie beendet ist,
+     * eine Strategieauswahl offen ist oder noch eine legale Aktion verfügbar ist.
      *
      */
     fun endTurn() {
@@ -116,6 +155,8 @@ class GameService(private val rootService: RootService) : AbstractRefreshingServ
         check(game.endgameTurnsLeft != 0) {
             "Das Spiel ist bereits beendet"
         }
+        check(!rootService.playerActionService.isAdjustingStrategy) { "Schließe zuerst Strategie anpassen ab." }
+        check(canEndTurn()) { "Verbrauche zuerst deine verbleibenden Aktionspunkte." }
 
         if(game.endgameTurnsLeft == -1) {
             if(game.drawStack.isEmpty()) {
@@ -143,10 +184,12 @@ class GameService(private val rootService: RootService) : AbstractRefreshingServ
      * Setzt die Aktionspunkte der aktiven Fakultät zurück und informiert
      * alle registrierten Refreshables darüber, dass sich der Spielzug geändert hat.
      *
-     * @throws IllegalStateException wenn aktuell kein Spiel läuft.
+     * @throws IllegalStateException wenn kein aktiver Zug gestartet werden kann.
      */
     fun startTurn() {
         val game = checkNotNull(rootService.currentGame)
+        check(game.endgameTurnsLeft != 0) { "Das Spiel ist bereits beendet" }
+        check(!rootService.playerActionService.isAdjustingStrategy) { "Schließe zuerst Strategie anpassen ab." }
         game.faculties[game.facultyAtTurn].resetActionPoints()
         onAllRefreshables { refreshAfterTurnChange() }
     }

@@ -3,6 +3,7 @@ package service
 
 import entity.CardSuit
 import entity.Faculty
+import entity.FacultyGame
 import entity.ResearchCard
 
 
@@ -22,11 +23,8 @@ class PlayerActionService(val rootService: RootService) : AbstractRefreshingServ
      * Karte entfernt werden soll
      */
     fun stopCompetition(opponentIndex: Int, suit: CardSuit) {
-        // Prüft, ob gerade ein Spiel läuft.
-        val game = checkNotNull(rootService.currentGame) {
-            "Es läuft kein Spiel."
-        }
-
+        val game = requireActiveGame()
+        requireNoPendingStrategy()
 
         // Ermittelt die Fakultät, die gerade am Zug ist.
         val faculty = game.faculties[game.facultyAtTurn]
@@ -70,7 +68,7 @@ class PlayerActionService(val rootService: RootService) : AbstractRefreshingServ
         // Zieht die Kosten der Aktion von den Aktionspunkten ab.
         faculty.actionPoints -= 2
 
-        logAction(faculty, "Konkurrenz Ausbremzen")
+        logAction(faculty, "Konkurrenz ausbremsen")
 
         onAllRefreshables { refreshAfterAction() }
     }
@@ -81,7 +79,8 @@ class PlayerActionService(val rootService: RootService) : AbstractRefreshingServ
      * Hängt eine ausgeführte Spielaktion an das Protokoll des laufenden Spiels an.
      *
      * Das Format lautet `Name: Beschreibung`; ältere Einträge bleiben unverändert
-     * vor dem neuen Eintrag stehen. Diese Methode verändert keine Karten,
+     * vor dem neuen Eintrag stehen. Der Eintrag erscheint außerdem auf der Konsole.
+     * Diese Methode verändert keine Karten,
      * Aktionspunkte oder Zugreihenfolge und löst selbst keinen Refresh aus.
      * Ausführende Aktionsmethoden protokollieren nach ihrer Zustandsänderung und
      * vor dem anschließenden Refresh. Verdeckte Karten müssen dabei geheim bleiben.
@@ -92,16 +91,38 @@ class PlayerActionService(val rootService: RootService) : AbstractRefreshingServ
      */
     fun logAction(faculty: Faculty, actionDescription: String) {
         val game = checkNotNull(rootService.currentGame) { "Es läuft kein Spiel." }
-        game.log.add("${faculty.name}: $actionDescription")
+        val entry = "${faculty.name}: $actionDescription"
+        game.log.add(entry)
+        println(entry)
     }
 
     /** Die gezogenen Karten (1 oder 2), von denen der Spieler bei "Strategie anpassen" eine behält. */
     private var drawnCards: List<ResearchCard> = emptyList()
 
-    /** Ob die Kartenauswahl fuer Strategie anpassen noch offen ist. */
+    /** Ob die Kartenauswahl für Strategie anpassen noch offen ist. */
     val isAdjustingStrategy: Boolean
         get() = drawnCards.isNotEmpty()
 
+    /** Gibt die ausstehenden Karten in der Reihenfolge der angezeigten Auswahl zurück. */
+    internal val strategyChoices: List<ResearchCard>
+        get() = drawnCards.toList()
+
+    /** Verwirft die ausstehende Auswahl der vorherigen Partie. */
+    internal fun resetStrategySelection() {
+        drawnCards = emptyList()
+    }
+
+    /** Weist Spielaktionen zurück, wenn keine laufende Partie vorhanden ist. */
+    private fun requireActiveGame(noGameMessage: String = "Es läuft kein Spiel."): FacultyGame {
+        val game = checkNotNull(rootService.currentGame) { noGameMessage }
+        check(game.endgameTurnsLeft != 0) { "Das Spiel ist bereits beendet." }
+        return game
+    }
+
+    /** Schützt den reservierten Aktionspunkt und die ausstehende Kartenauswahl. */
+    private fun requireNoPendingStrategy() {
+        check(!isAdjustingStrategy) { "Schließe zuerst Strategie anpassen ab." }
+    }
 
     /**
      * Ticket #20: Strategie anpassen, Teil 1 (User Story 7).
@@ -120,7 +141,7 @@ class PlayerActionService(val rootService: RootService) : AbstractRefreshingServ
      * @throws IllegalArgumentException wenn [discardCard] nicht auf der Hand des Spielers liegt
      */
     fun startAdjustStrategy(discardCard: ResearchCard): List<ResearchCard> {
-        val game = checkNotNull(rootService.currentGame) { "Es läuft kein Spiel." }
+        val game = requireActiveGame()
         check(drawnCards.isEmpty()) { "Strategie anpassen läuft bereits." }
 
         val faculty = game.faculties[game.facultyAtTurn]
@@ -134,12 +155,13 @@ class PlayerActionService(val rootService: RootService) : AbstractRefreshingServ
         // Der Aktionspunkt wird erst am Ende der Spielaktion abgezogen.
         faculty.handCards.remove(discardCard)
         game.discardStack.push(discardCard)
-        drawnCards = List(minOf(2, game.drawStack.size)) { game.drawStack.pop() }
+        val choices = List(minOf(2, game.drawStack.size)) { game.drawStack.pop() }
+        drawnCards = choices
 
         // Danach muss die GUI aktualisiert werden.
         onAllRefreshables { refreshAfterAction() }
 
-        return drawnCards
+        return choices.toList()
     }
 
     /**
@@ -157,11 +179,12 @@ class PlayerActionService(val rootService: RootService) : AbstractRefreshingServ
      * @throws IllegalArgumentException wenn [keepCard] keine der gezogenen Karten ist
      */
     fun finishAdjustStrategy(keepCard: ResearchCard) {
-        val game = checkNotNull(rootService.currentGame) { "Es läuft kein Spiel." }
+        val game = requireActiveGame()
         check(drawnCards.isNotEmpty()) { "Strategie anpassen wurde nicht gestartet." }
         require(drawnCards.any { it === keepCard }) { "Die Karte wurde nicht gezogen." }
 
         val faculty = game.faculties[game.facultyAtTurn]
+        check(faculty.actionPoints >= 1) { "Nicht genug Aktionspunkte." }
 
         // Eine Karte behalten, die andere (falls vorhanden) abwerfen.
         faculty.handCards.add(keepCard)
@@ -188,7 +211,8 @@ class PlayerActionService(val rootService: RootService) : AbstractRefreshingServ
      * @throws IllegalArgumentException wenn [literatureCard] nicht in der zentralen Literatur liegt
      */
     fun useLiterature(literatureCard: ResearchCard) {
-        val game = checkNotNull(rootService.currentGame) { "Es läuft kein Spiel." }
+        val game = requireActiveGame()
+        requireNoPendingStrategy()
         val faculty = game.faculties[game.facultyAtTurn]
 
         // Die Aktion wird bei fehlenden Aktionspunkten verhindert.
@@ -219,9 +243,8 @@ class PlayerActionService(val rootService: RootService) : AbstractRefreshingServ
      * the hand is full, or the draw stack is empty.
      */
     fun gainNewIdea() {
-        val game = checkNotNull(rootService.currentGame) {
-            "No game is currently running."
-        }
+        val game = requireActiveGame("No game is currently running.")
+        requireNoPendingStrategy()
 
         val faculty = game.faculties[game.facultyAtTurn]
 
@@ -261,12 +284,12 @@ class PlayerActionService(val rootService: RootService) : AbstractRefreshingServ
      * @throws IllegalArgumentException wenn die Karte nicht auf der aktiven Hand liegt.
      */
     fun advancedResearch(handCard: ResearchCard) {
-        val game = checkNotNull(rootService.currentGame) { "Es läuft kein Spiel." }
+        val game = requireActiveGame()
         val faculty = checkNotNull(game.faculties.getOrNull(game.facultyAtTurn)) {
             "Der aktive Spieler ist ungültig."
         }
 
-        check(!isAdjustingStrategy) { "Schließe zuerst Strategie anpassen ab." }
+        requireNoPendingStrategy()
         check(faculty.actionPoints >= 1) { "Nicht genug Aktionspunkte." }
         check(game.centralLiterature.size <= 6) {
             "Die zentrale Literatur darf höchstens sechs Karten enthalten."
@@ -300,6 +323,7 @@ class PlayerActionService(val rootService: RootService) : AbstractRefreshingServ
 
     /**
      * Publiziert den Forschungsstapel eines Teilgebiets als eine Kartengruppe.
+     * Die Karten behalten ihre Stapelreihenfolge von unten nach oben.
      *
      * Die Aktion kostet zwei AP und erfordert mindestens zwei Karten.
      * Die erste Publikation eines Teilgebiets bringt einen zusätzlichen Punkt.
@@ -308,12 +332,12 @@ class PlayerActionService(val rootService: RootService) : AbstractRefreshingServ
      * @throws IllegalStateException wenn die Aktion im aktuellen Zustand nicht erlaubt ist.
      */
     fun publishResearch(suit: CardSuit) {
-        val game = checkNotNull(rootService.currentGame) { "Es läuft kein Spiel." }
+        val game = requireActiveGame()
         val faculty = checkNotNull(game.faculties.getOrNull(game.facultyAtTurn)) {
             "Der aktive Spieler ist ungültig."
         }
 
-        check(!isAdjustingStrategy) { "Schließe zuerst Strategie anpassen ab." }
+        requireNoPendingStrategy()
         check(faculty.actionPoints >= 2) { "Nicht genug Aktionspunkte." }
 
         val researchStack = checkNotNull(faculty.researchActivity[suit]) {
@@ -332,7 +356,7 @@ class PlayerActionService(val rootService: RootService) : AbstractRefreshingServ
             else -> 9
         }
 
-        val publication = List(cardCount) { researchStack.pop() }
+        val publication = List(cardCount) { researchStack.pop() }.reversed()
         faculty.publications.add(publication)
         faculty.researchPoints += basePoints + if (isFirstPublication) 1 else 0
         faculty.actionPoints -= 2

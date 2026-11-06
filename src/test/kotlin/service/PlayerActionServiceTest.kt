@@ -792,8 +792,8 @@ class PlayerActionServiceTest {
         assertEquals(1, faculty.publications.size)
         val publication = faculty.publications.single()
         assertEquals(2, publication.size)
-        assertTrue(publication.any { it === card1 })
-        assertTrue(publication.any { it === card2 })
+        assertSame(card1, publication.first())
+        assertSame(card2, publication.last())
         assertEquals(logBefore + "${faculty.name}: Forschung publizieren", game.log)
         assertEquals(1, refreshCount)
     }

@@ -158,6 +158,32 @@ class IbrahimIdeaRegressionTest {
         assertTrue(gainIdeaButton(scene).isDisabled)
     }
 
+    /** The stable turn button becomes usable after the final AP draw settles. */
+    @Test
+    fun drawingWithTheLastActionPointMakesWeiterAvailableAfterTheAnimation() {
+        val fixture = fixture(actionPoints = 1, handCount = 2, drawCount = 3)
+        val scene = FacultyGameScene()
+        var turns = 0
+        scene.onEndTurn = { turns++ }
+        GameSceneController(fixture.root, scene).refreshAfterAction()
+        val next = scene.components.filterIsInstance<Button>().single { it.text == "Weiter" }
+        assertFalse(next.isVisible)
+        assertTrue(next.isDisabled)
+        click(next)
+        assertEquals(0, turns)
+
+        click(gainIdeaButton(scene))
+        val animation = requireNotNull(scene.preparedDrawAnimation)
+        assertFalse(next.isVisible)
+        assertTrue(next.isDisabled)
+        finish(animation)
+
+        assertTrue(next.isVisible)
+        assertFalse(next.isDisabled)
+        click(next)
+        assertEquals(1, turns)
+    }
+
     /** Rapid clicks cannot spend a second AP until the first card has arrived. */
     @Test
     fun repeatedClicksDuringFlightDoNotDrawAnotherCard() {

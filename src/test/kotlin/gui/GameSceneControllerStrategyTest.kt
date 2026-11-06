@@ -15,7 +15,9 @@ class GameSceneControllerStrategyTest {
     private val drawnB = ResearchCard(CardValue.ACE, CardSuit.CLUBS)
 
     /** Startet ein Spiel mit einer Handkarte und zwei Karten im Nachziehstapel. */
-    private fun setup(): Pair<RootService, FacultyGameScene> {
+    private fun setup(
+        onDisplay: (GameTableState) -> Unit = {}
+    ): Pair<RootService, FacultyGameScene> {
         val rootService = RootService()
         rootService.gameService.startNewGame(listOf("Alice", "Bob"))
         val game = checkNotNull(rootService.currentGame)
@@ -25,7 +27,10 @@ class GameSceneControllerStrategyTest {
         game.drawStack.push(drawnA)
         game.drawStack.push(drawnB)
         val scene = FacultyGameScene()
-        GameSceneController(rootService, scene)
+        GameSceneController(rootService, scene) { state ->
+            onDisplay(state)
+            scene.render(state)
+        }
         return rootService to scene
     }
 
@@ -36,13 +41,18 @@ class GameSceneControllerStrategyTest {
     /** Nach dem Klick auf die Handkarte zeigt die Szene beide gezogenen Karten. */
     @Test
     fun startShowsBothDrawnCards() {
-        val (_, scene) = setup()
+        val snapshots = mutableListOf<GameTableState>()
+        val (_, scene) = setup { snapshots += it }
 
         requireNotNull(scene.onTargetSelected)
             .invoke(GameAction.ADJUST_STRATEGY, GameTarget.Hand(0))
 
         assertTrue(CardFaceState(CardSuit.HEARTS, CardValue.KING) in shown(scene))
         assertTrue(CardFaceState(CardSuit.CLUBS, CardValue.ACE) in shown(scene))
+        val choosing = snapshots.single()
+        assertEquals(2, choosing.drawnChoices.size)
+        assertTrue(choosing.availableActions.isEmpty())
+        assertEquals(false, choosing.canEndTurn)
     }
 
     /** Nach der Auswahl wird 1 Aktionspunkt abgezogen und die Auswahl ist beendet. */
