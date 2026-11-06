@@ -13,12 +13,18 @@ class StopCompetitionHandler(
      * @param target das angeklickte Ziel der Spielansicht
      */
     fun handle(target: GameTarget) {
-        if(target !is GameTarget.Research) {
+        if (target !is GameTarget.Research) {
             showError(GameAction.STOP_COMPETITION.hint)
             return
         }
 
-        showError("Diese Aktion wird erst mit der Service-Schicht aktiviert.")
+        try {
+            rootService.playerActionService.stopCompetition(target.playerIndex, target.suit)
+        } catch (error: IllegalArgumentException) {
+            showError(error.message ?: DEFAULT_ERROR)
+        } catch (error: IllegalStateException) {
+            showError(error.message ?: DEFAULT_ERROR)
+        }
     }
 
     companion object {

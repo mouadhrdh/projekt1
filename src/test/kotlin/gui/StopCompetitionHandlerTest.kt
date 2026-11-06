@@ -109,7 +109,7 @@ class StopCompetitionHandlerTest {
      * Vorschau-Meldung angezeigt wird.
      */
     @Test
-    fun handleShowsPreviewMessageForResearchTarget() {
+    fun handleShowsServiceErrorForResearchTarget() {
         val errors = mutableListOf<String>()
         val handler = StopCompetitionHandler(RootService()) {
             errors.add(it)
@@ -123,7 +123,7 @@ class StopCompetitionHandlerTest {
         )
 
         assertEquals(
-            listOf("Diese Aktion wird erst mit der Service-Schicht aktiviert."),
+            listOf("Es läuft kein Spiel."),
             errors
         )
     }
