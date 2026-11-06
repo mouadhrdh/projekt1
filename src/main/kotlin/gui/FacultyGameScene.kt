@@ -406,6 +406,7 @@ class FacultyGameScene : BoardGameScene(
             } else {
                 drawActions()
             }
+            drawDrawnChoices(state)
             addFrameComponents(instructionLabel)
             if (!isStartingGame) {
                 val next = Button(
@@ -860,6 +861,24 @@ class FacultyGameScene : BoardGameScene(
             ).apply { onCardClicked = { chooseTarget(target) } }
             targetCards += target to view
             hand.add(view)
+        }
+    }
+    /** Shows the two drawn cards of "Strategie anpassen" (storyboard A04). */
+    private fun drawDrawnChoices(state: GameTableState) {
+        val choices = state.drawnChoices
+        if (choices.isEmpty()) return
+
+        addBorderedBox(341, 235, 500, 220, "#12352B", "#7AC7B0", 12)
+        addFrameComponents(
+            text(
+                341, 250, 500, 34, "Eine Karte zum Behalten anklicken",
+                tableFont(18, weight = Font.FontWeight.BOLD)
+            ).apply { alignment = Alignment.CENTER }
+        )
+        val occupiedWidth = choices.size * 64 + (choices.size - 1) * 30
+        val firstX = 591.0 - occupiedWidth / 2.0
+        choices.forEachIndexed { index, card ->
+            addTargetCard(firstX + index * 94, 335.0, card, GameTarget.Drawn(index))
         }
     }
 
