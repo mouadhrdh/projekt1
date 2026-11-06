@@ -17,11 +17,15 @@ import service.RootService
  */
 class GameSceneController(
     private val rootService: RootService,
-    private val scene: FacultyGameScene
+    private val scene: FacultyGameScene,
+    private val onGameTableUpdated: (GameTableState) -> Unit = { scene.render(it) }
 ) : Refreshable {
 
     /** Karten, die "Strategie anpassen" gerade zur Auswahl anbietet. */
     private var drawnChoices: List<ResearchCard> = emptyList()
+
+    private val stopCompetitionHandler =
+        StopCompetitionHandler(rootService, scene::showActionError)
 
     init {
         // Verbindet den Button "Neue Idee gewinnen" mit dem Service.
@@ -49,6 +53,10 @@ class GameSceneController(
 
             action == GameAction.ADJUST_STRATEGY && target is GameTarget.Drawn ->
                 finishStrategy(target.index)
+
+            action == GameAction.STOP_COMPETITION -> {
+                stopCompetitionHandler.handle(target)
+            }
         }
     }
 
@@ -74,13 +82,16 @@ class GameSceneController(
 
     /** Zeichnet den aktuellen Spielzustand inklusive gezogener Karten. */
     private fun render() {
-        val game = checkNotNull(rootService.currentGame) { "Es läuft kein Spiel." }
-        scene.render(
-            GameTableStateMapper.from(
-                game,
-                availableActions(game),
-                drawnChoices = drawnChoices
-            )
+        val game = checkNotNull(rootService.currentGame) {
+            "Es läuft kein Spiel."
+        }
+
+        val state = GameTableStateMapper.from(
+            game,
+            availableActions(game),
+            drawnChoices = drawnChoices
         )
+
+        onGameTableUpdated(state)
     }
 }

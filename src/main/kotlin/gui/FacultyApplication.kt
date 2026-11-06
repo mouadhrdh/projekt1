@@ -36,6 +36,16 @@ class FacultyApplication : BoardGameApplication(
         onQuitClicked = { exit() }
     )
 
+    /** Read-only publication windows share the table's latest display snapshot. */
+    private val publicationController = PublicationSceneController(
+        gameScene,
+        showMenu = { showMenuScene(it, 0) },
+        closeMenu = { hideMenuScene(0) }
+    )
+
+    private val gameSceneController =
+        GameSceneController(rootService, gameScene, ::showGameTable)
+
     /** Whether BGW has confirmed that the table is loaded in its frontend. */
     private var tableVisible = false
 
@@ -83,6 +93,7 @@ class FacultyApplication : BoardGameApplication(
      */
     fun showGameTable(state: GameTableState) {
         pendingGameStart = null
+        publicationController.update(state)
         gameScene.render(state)
         showGameScene(gameScene)
         hideMenuScene(0)
@@ -106,6 +117,7 @@ class FacultyApplication : BoardGameApplication(
         onFinished: () -> Unit = {}
     ) {
         val start = gameScene.prepareGameStart(state, dealingOrder, onFinished)
+        publicationController.update(state)
         hideMenuScene(0)
         if (tableVisible) {
             pendingGameStart = null

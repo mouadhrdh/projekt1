@@ -210,3 +210,4 @@ private fun cardRoundedVisual(hex: String, radius: Int): ColorVisual =
     ColorVisual(Color(hex)).apply {
         style.borderRadius = BorderRadius(radius)
     }
+

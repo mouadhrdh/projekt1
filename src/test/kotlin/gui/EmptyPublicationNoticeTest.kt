@@ -221,12 +221,12 @@ class EmptyPublicationNoticeTest {
         val first = CardFaceState(CardSuit.SPADES, CardValue.ACE)
         val second = CardFaceState(CardSuit.HEARTS, CardValue.KING)
         val originalCards = mutableListOf(first, second)
-        val state = table(publications = mapOf(1 to originalCards))
+        val state = table(publications = mapOf(1 to listOf(originalCards)))
         val scene = FacultyGameScene()
         scene.render(state)
         val publication = publicationButtons(scene)[1]
         assertTrue(publication.isDisabled)
-        val received = mutableListOf<Pair<Int, List<CardFaceState>>>()
+        val received = mutableListOf<Pair<Int, List<List<CardFaceState>>>>()
         scene.onPublicationsRequested = { index, cards -> received += index to cards }
         originalCards.clear()
 
@@ -235,13 +235,30 @@ class EmptyPublicationNoticeTest {
 
         assertEquals(1, received.size)
         assertEquals(1, received.single().first)
-        assertEquals(listOf(first, second), received.single().second)
+        assertEquals(listOf(listOf(first, second)), received.single().second)
+        assertNotSame(state.players[1].publications.single(), received.single().second.single())
         assertNotSame(state.players[1].publications, received.single().second)
         assertFalse(notice(scene).isVisible)
         assertNull(scene.publicationNoticeDelay)
         assertEquals(2, state.actionPoints)
         assertEquals(0, state.currentPlayerIndex)
         assertFalse(publication.isDisabled)
+    }
+
+    /** Empty groups still form an empty pile and never open an empty overview. */
+    @Test
+    fun emptyGroupsUseLocalNoticeWithoutInvokingTheHost() {
+        val scene = FacultyGameScene()
+        scene.render(table(publications = mapOf(2 to listOf(emptyList(), emptyList()))))
+        var requests = 0
+        scene.onPublicationsRequested = { _, _ -> requests++ }
+
+        click(publicationButtons(scene)[2])
+
+        assertEquals(0, requests)
+        assertTrue(notice(scene).isVisible)
+        finish(requireNotNull(scene.publicationNoticeDelay))
+        assertFalse(notice(scene).isVisible)
     }
 
     /** Finds publication buttons by their labels in stable player order. */
@@ -296,7 +313,7 @@ class EmptyPublicationNoticeTest {
     /** Builds detached display data without creating a game or service layer. */
     private fun table(
         activeIndex: Int = 0,
-        publications: Map<Int, List<CardFaceState>> = emptyMap()
+        publications: Map<Int, List<List<CardFaceState>>> = emptyMap()
     ): GameTableState = GameTableState(
         players = listOf("Ada", "Ben", "Clara", "Dora").mapIndexed { index, name ->
             PlayerTableState(name, 1, publications = publications[index].orEmpty())

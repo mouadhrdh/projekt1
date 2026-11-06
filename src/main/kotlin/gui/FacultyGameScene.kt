@@ -113,7 +113,7 @@ class FacultyGameScene : BoardGameScene(
     /** Widgets used to update the action-button colors. */
     private val actionWidgets = mutableMapOf<GameAction, ActionWidgets>()
 
-    /** Publication buttons paired with whether their supplied pile is empty. */
+    /** Buttons opening read-only publication views. */
     private val publicationButtons = mutableListOf<Pair<Button, Boolean>>()
 
     /** Invalidates a previous notice timeout when it is replaced or dismissed. */
@@ -191,14 +191,14 @@ class FacultyGameScene : BoardGameScene(
         }
 
     /**
-     * Opens the selected player's nonempty, read-only publication view.
+     * Opens the selected player's read-only publication view.
      *
      * The arguments contain a stable player index and a copied card list.
      * Viewing publications must not consume AP or advance the turn.
      * Empty piles show the local three-second notice instead, even without
      * this callback. Nonempty piles remain unavailable while it is null.
      */
-    var onPublicationsRequested: ((Int, List<CardFaceState>) -> Unit)? = null
+    var onPublicationsRequested: ((Int, List<List<CardFaceState>>) -> Unit)? = null
         set(value) {
             field = value
             refreshSelectionStyles()
@@ -208,9 +208,9 @@ class FacultyGameScene : BoardGameScene(
      * Displays a fresh snapshot and clears the previous input selection.
      *
      * Player seats depend on participant count, never on whose turn it is.
+     * A new host snapshot interrupts any unfinished initial-deal presentation.
      * A successful idea-button request animates its one newly appended card.
      * Other snapshots interrupt any unfinished card presentation.
-     *
      * @param state Valid display data supplied by the host.
      */
     fun render(state: GameTableState) {
@@ -219,6 +219,7 @@ class FacultyGameScene : BoardGameScene(
         if (drawRequested && previous != null && isSingleCardDraw(previous, state)) {
             animateCardDraw(state)
         } else {
+            cancelGameStart()
             cancelCardPresentation()
             renderFrame(state)
         }
@@ -319,6 +320,7 @@ class FacultyGameScene : BoardGameScene(
         onFinished: () -> Unit = {}
     ): () -> Unit {
         val presentation = GameStartPresentation(state, dealingOrder)
+        cancelGameStart()
         cancelCardPresentation()
         val version = presentationVersion
         isStartingGame = presentation.steps.isNotEmpty()
@@ -372,7 +374,7 @@ class FacultyGameScene : BoardGameScene(
      * @param message Player-facing explanation provided by the host.
      */
     fun showActionError(message: String) {
-        if (isStartingGame || isDrawingCard) return
+        if (isStartingGame) return
         waitingForRefresh = false
         selection.reset()
         highlightedAction = null
@@ -398,12 +400,12 @@ class FacultyGameScene : BoardGameScene(
     private fun requestPublications(playerIndex: Int) {
         if (isStartingGame || waitingForRefresh) return
         val player = tableState?.players?.getOrNull(playerIndex) ?: return
-        if (player.publications.isEmpty()) {
+        if (player.publications.all { it.isEmpty() }) {
             showEmptyPublicationNotice()
         } else {
             val callback = onPublicationsRequested ?: return
             dismissPublicationNotice()
-            callback(playerIndex, player.publications.toList())
+            callback(playerIndex, player.publications.map { it.toList() })
         }
     }
 
@@ -478,7 +480,7 @@ class FacultyGameScene : BoardGameScene(
             }
             drawDrawnChoices(state)
             addFrameComponents(instructionLabel)
-            if (!isStartingGame) {
+            if (state.canEndTurn && !isStartingGame) {
                 val next = Button(
                     posX = 937, posY = 833, width = 185, height = 45,
                     text = "Weiter",
@@ -505,6 +507,16 @@ class FacultyGameScene : BoardGameScene(
     private fun addFrameComponents(vararg components: ComponentView) {
         val pending = checkNotNull(stagedFrame) { "Components must be drawn inside a frame." }
         pending.addAll(components)
+    }
+
+    /** Cancels stale startup callbacks when a newer host snapshot arrives. */
+    private fun cancelGameStart() {
+        presentationVersion++
+        val wasPlaying = dealAnimationRunning
+        dealAnimationRunning = false
+        isStartingGame = false
+        preparedStartAnimation = null
+        if (wasPlaying) stopAllAnimations()
     }
 
     /** Cancels stale presentation callbacks when a newer host snapshot arrives. */
@@ -834,11 +846,11 @@ class FacultyGameScene : BoardGameScene(
                 val publicationPosition = pilePosition(seat, 0, true)
                 val publication = pile(
                     publicationPosition.first, publicationPosition.second,
-                    "Publ.", player.publications, publication = true
+                    "Publ.", player.publications.flatten(), publication = true
                 ) {
                     requestPublications(playerIndex)
                 }
-                publicationButtons += publication to player.publications.isEmpty()
+                publicationButtons += publication to player.publications.all { it.isEmpty() }
             }
 
             if (!active) {
@@ -914,13 +926,16 @@ class FacultyGameScene : BoardGameScene(
             Label(
                 posX = 365, posY = 774, width = 480, height = 18,
                 text = if (isStartingGame) "Handkarten werden verdeckt verteilt" else "Handkarten von " +
-                    state.players[state.currentPlayerIndex].name +
-                    " (" + state.handCards.size + "/6)",
+                        state.players[state.currentPlayerIndex].name +
+                        " (" + state.handCards.size + "/6)",
                 font = tableFont(14),
                 alignment = Alignment.TOP_LEFT
             ).also { handTitleLabel = it }
         )
         if (isStartingGame) return
+        val occupiedWidth = state.handCards.size * 64 +
+                (state.handCards.size - 1).coerceAtLeast(0) * 10
+        val firstX = 596.0 - occupiedWidth / 2.0
         val hand = requireNotNull(handLayer)
         state.handCards.forEachIndexed { index, card ->
             val target = GameTarget.Hand(index)
@@ -1289,4 +1304,3 @@ class FacultyGameScene : BoardGameScene(
         )
     }
 }
-

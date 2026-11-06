@@ -45,9 +45,12 @@ class IbrahimIdeaRegressionTest {
 
         val table = GameTableStateMapper.from(fixture.game)
 
-        assertEquals(listOf(face(first), face(second), face(third)), table.players[0].publications)
-        assertEquals(3, table.players[0].publications.size)
-        assertEquals(face(third), table.players[0].publications.last())
+        assertEquals(
+            listOf(listOf(face(first), face(second)), listOf(face(third))),
+            table.players[0].publications
+        )
+        assertEquals(2, table.players[0].publications.size)
+        assertEquals(listOf(face(third)), table.players[0].publications.last())
         assertEquals(listOf(listOf(first, second), listOf(third)), fixture.active.publications)
         assertSame(firstGroup, fixture.active.publications[0])
         assertSame(secondGroup, fixture.active.publications[1])
@@ -67,7 +70,10 @@ class IbrahimIdeaRegressionTest {
         group.clear()
         fixture.active.publications.clear()
 
-        assertEquals(listOf(face(first), face(second)), table.players[0].publications)
+        assertEquals(
+            listOf(listOf(face(first), face(second))),
+            table.players[0].publications
+        )
     }
 
     /** Empty publications retain their empty-pile display contract. */

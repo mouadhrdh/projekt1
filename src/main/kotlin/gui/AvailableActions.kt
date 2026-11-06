@@ -39,5 +39,9 @@ fun availableActions(game: FacultyGame): Set<GameAction> {
         actions.add(GameAction.ADJUST_STRATEGY)
     }
 
+    if (StopCompetitionHandler.isAvailable(game)) {
+        actions.add(GameAction.STOP_COMPETITION)
+    }
+
     return actions
 }
