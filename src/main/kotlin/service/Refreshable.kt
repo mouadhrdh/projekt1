@@ -1,5 +1,7 @@
 package service
 
+import entity.Faculty
+
 /**
  * This interface provides a mechanism for the service layer classes to communicate
  * (usually to the GUI classes) that certain changes have been made to the entity
@@ -12,5 +14,17 @@ package service
  */
 interface Refreshable {
 
+
    fun refreshAfterTurnChange() = Unit
+
+
+    /**
+     * Wird nach einer Spielaktion eines Spielers aufgerufen (z. B. Strategie anpassen),
+     * damit die GUI den neuen Spielstand anzeigen kann.
+     */
+    fun refreshAfterAction() = Unit
+
+    /** Informiert die Oberfläche über die fertige Rangliste am Spielende. */
+    fun refreshAfterGameEnd(rangliste: List<Pair<Int, Faculty>>) = Unit
 }
+
