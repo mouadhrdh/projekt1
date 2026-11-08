@@ -492,112 +492,224 @@ class FacultyGameScene : BoardGameScene(
         showDrawPile: Boolean = true,
         beforeCommit: () -> Unit = {}
     ) {
-        dismissPublicationNotice()
-        tableState = state
-        selection.reset()
-        highlightedAction = null
-        waitingForRefresh = false
-        targetCards.clear()
-        researchButtons.clear()
-        researchHighlights.clear()
-        researchPileWidgets.clear()
-        literatureViews.clear()
-        discardFace = null
-        discardEmptyLabel = null
-        discardCountLabel = null
-        researchDeckMask = null
-        actionWidgets.clear()
-        publicationButtons.clear()
-        nextButton = null
-        nextButtonDisabled = null
-        deckLayers.clear()
-        drawSprites.clear()
-        instructionLabel.text = ""
+        resetFrameState(state)
+
         val components = mutableListOf<ComponentView>()
         stagedFrame = components
+
         try {
-            val layer = Pane<ComponentView>(
-                posX = 0, posY = 0, width = 1440, height = 900,
-                visual = ColorVisual.TRANSPARENT
-            ).apply {
-                zIndex = TABLE_HAND_AND_DRAW_Z
-                isDisabled = true
-            }
-            animationLayer = layer
-            // Prime known hand/literature artwork at its actual start position off-screen.
-            val knownFaces = state.handCards + state.literature
-            repeat(13) { index ->
-                val face = knownFaces.getOrNull(index)
-                    ?: CardFaceState(CardSuit.SPADES, CardValue.TWO)
-                val position = when {
-                    index < state.handCards.size -> handCardX(index, state.handCards.size) to 797.0
-                    index < knownFaces.size -> literatureCardX(index - state.handCards.size) to 293.0
-                    else -> 658.0 to 459.0
-                }
-                val sprite = literatureMover(position.first, position.second, face).apply {
-                    opacity = 0.0
-                    zIndex = 3000
-                }
-                drawSprites += sprite
-                layer.add(sprite)
-            }
-            val mask = image(657.0, 455.0, 69.0, 100.0, "card-back.png").apply {
-                zIndex = 2000
-                opacity = 0.0
-            }
-            researchDeckMask = mask
-            layer.add(mask)
-            addFrameComponents(layer)
-            val hand = Pane<GameCardView>(
-                posX = 365, posY = 794, width = 480, height = 102,
-                visual = ColorVisual.TRANSPARENT
-            ).apply { zIndex = TABLE_HAND_AND_DRAW_Z }
-            handLayer = hand
-            addFrameComponents(hand)
-            // Warm the same face artwork used during draws before the first click.
-            addFrameComponents(Label(
-                width = 1, height = 1, text = "",
-                visual = CompoundVisual(CardSuit.entries.flatMap { suit ->
-                    CardValue.entries.map { value ->
-                        ImageVisual("images/card-faces/${suit.name.lowercase()}-${value.name.lowercase()}.svg")
-                    }
-                })
-            ).apply { opacity = 0.0; isDisabled = true })
-            drawTable()
-            drawHeader(state)
-            drawPlayers(state)
-            drawLiterature(state)
-            drawDrawAndDiscardPiles(state, showDrawPile)
-            drawHand(state)
-            if (isStartingGame) {
-                drawPreparedActions()
-            } else {
-                drawActions()
-            }
-            drawDrawnChoices(state)
-            addFrameComponents(instructionLabel)
-            if (!isStartingGame) {
-                val next = Button(
-                    posX = 937, posY = 833, width = 185, height = 45,
-                    text = "Weiter",
-                    font = tableFont(18, "#12352B", Font.FontWeight.SEMI_BOLD),
-                    visual = fill("#FFC83D", 8, true)
-                )
-                next.isDisabled = !state.canEndTurn || onEndTurn == null
-                next.isVisible = state.canEndTurn
-                next.onMouseClicked = { if (tableState?.canEndTurn == true) submit(onEndTurn) }
-                nextButton = next
-                addFrameComponents(next)
-            }
-            addFrameComponents(emptyPublicationNotice)
+            prepareFrameLayers(state)
+            drawFrameContent(state, showDrawPile)
             beforeCommit()
             refreshSelectionStyles()
         } finally {
             stagedFrame = null
         }
+
         clearComponents()
         addComponents(components)
     }
+
+    /**
+     * Resets all temporary frame and selection state before rendering.
+     */
+    private fun resetFrameState(state: GameTableState) {
+        dismissPublicationNotice()
+        tableState = state
+        selection.reset()
+        highlightedAction = null
+        waitingForRefresh = false
+
+        targetCards.clear()
+        researchButtons.clear()
+        researchHighlights.clear()
+        researchPileWidgets.clear()
+        literatureViews.clear()
+
+        discardFace = null
+        discardEmptyLabel = null
+        discardCountLabel = null
+        researchDeckMask = null
+
+        actionWidgets.clear()
+        publicationButtons.clear()
+        nextButton = null
+        nextButtonDisabled = null
+
+        deckLayers.clear()
+        drawSprites.clear()
+        instructionLabel.text = ""
+    }
+
+    /**
+     * Prepares the animation layer and invisible card sprites.
+     */
+    private fun prepareFrameLayers(state: GameTableState) {
+        val layer = Pane<ComponentView>(
+            posX = 0, posY = 0, width = 1440, height = 900,
+            visual = ColorVisual.TRANSPARENT
+        ).apply {
+            zIndex = TABLE_HAND_AND_DRAW_Z
+            isDisabled = true
+        }
+        animationLayer = layer
+
+        prepareCardSprites(state, layer)
+        prepareHandLayer()
+        warmCardArtwork()
+    }
+
+    /**
+     * Creates invisible card sprites at their actual animation start positions.
+     */
+    private fun prepareCardSprites(
+        state: GameTableState,
+        layer: Pane<ComponentView>
+    ) {
+        val knownFaces = state.handCards + state.literature
+
+        repeat(13) { index ->
+            val face = knownFaces.getOrNull(index)
+                ?: CardFaceState(CardSuit.SPADES, CardValue.TWO)
+
+            val position = when {
+                index < state.handCards.size ->
+                    handCardX(index, state.handCards.size) to 797.0
+
+                index < knownFaces.size ->
+                    literatureCardX(index - state.handCards.size) to 293.0
+
+                else -> 658.0 to 459.0
+            }
+
+            val sprite = literatureMover(
+                position.first,
+                position.second,
+                face
+            ).apply {
+                opacity = 0.0
+                zIndex = 3000
+            }
+
+            drawSprites += sprite
+            layer.add(sprite)
+        }
+
+        val mask = image(
+            657.0, 455.0, 69.0, 100.0, "card-back.png"
+        ).apply {
+            zIndex = 2000
+            opacity = 0.0
+        }
+
+        researchDeckMask = mask
+        layer.add(mask)
+
+        addFrameComponents(layer)
+    }
+
+    /**
+     * Creates the layer containing the player's hand.
+     */
+    private fun prepareHandLayer() {
+        val hand = Pane<GameCardView>(
+            posX = 365, posY = 794, width = 480, height = 102,
+            visual = ColorVisual.TRANSPARENT
+        ).apply {
+            zIndex = TABLE_HAND_AND_DRAW_Z
+        }
+
+        handLayer = hand
+        addFrameComponents(hand)
+    }
+
+    /**
+     * Warms the same face artwork used during draws before the first click.
+     */
+    private fun warmCardArtwork() {
+        addFrameComponents(
+            Label(
+                width = 1,
+                height = 1,
+                text = "",
+                visual = CompoundVisual(
+                    CardSuit.entries.flatMap { suit ->
+                        CardValue.entries.map { value ->
+                            ImageVisual(
+                                "images/card-faces/" +
+                                        "${suit.name.lowercase()}-" +
+                                        "${value.name.lowercase()}.svg"
+                            )
+                        }
+                    }
+                )
+            ).apply {
+                opacity = 0.0
+                isDisabled = true
+            }
+        )
+    }
+
+    /**
+     * Draws all game elements into the staged frame.
+     */
+    private fun drawFrameContent(
+        state: GameTableState,
+        showDrawPile: Boolean
+    ) {
+        drawTable()
+        drawHeader(state)
+        drawPlayers(state)
+        drawLiterature(state)
+        drawDrawAndDiscardPiles(state, showDrawPile)
+        drawHand(state)
+
+        if (isStartingGame) {
+            drawPreparedActions()
+        } else {
+            drawActions()
+        }
+
+        drawDrawnChoices(state)
+        addFrameComponents(instructionLabel)
+
+        if (!isStartingGame) {
+            drawEndTurnButton(state)
+        }
+
+        addFrameComponents(emptyPublicationNotice)
+    }
+
+    /**
+     * Creates the button used to finish the current turn.
+     */
+    private fun drawEndTurnButton(state: GameTableState) {
+        val next = Button(
+            posX = 937,
+            posY = 833,
+            width = 185,
+            height = 45,
+            text = "Weiter",
+            font = tableFont(
+                18,
+                "#12352B",
+                Font.FontWeight.SEMI_BOLD
+            ),
+            visual = fill("#FFC83D", 8, true)
+        )
+
+        next.isDisabled = !state.canEndTurn || onEndTurn == null
+        next.isVisible = state.canEndTurn
+        next.onMouseClicked = {
+            if (tableState?.canEndTurn == true) {
+                submit(onEndTurn)
+            }
+        }
+
+        nextButton = next
+        addFrameComponents(next)
+    }
+
 
     /** Adds to the pending frame instead of remapping the live scene after each widget. */
     private fun addFrameComponents(vararg components: ComponentView) {
