@@ -45,26 +45,51 @@ internal data class ResearchTransition(
         ): ResearchTransition? {
             val card = before.handCards.getOrNull(handIndex) ?: return null
             if (!matchesHandAndPlayers(before, after, handIndex, card)) return null
-            if (after.actionPoints != before.actionPoints - 1) return null
-            if (before.lastRound && !after.lastRound) return null
-            if (!before.lastRound && after.lastRound && before.drawCount != 1) return null
+            if (!matchesActionPointsAndRound(before, after)) return null
+            val change = literatureChange(before, after) ?: return null
 
+            return ResearchTransition(before, after, handIndex, card, change.drawn, change.discarded)
+        }
+
+        /** The literature card drawn by the action and the oldest card it pushed out, if any. */
+        private class LiteratureChange(val drawn: CardFaceState?, val discarded: CardFaceState?)
+
+        /** Checks the action points and the last-round flag after one research action. */
+        private fun matchesActionPointsAndRound(before: GameTableState, after: GameTableState): Boolean {
+            if (after.actionPoints != before.actionPoints - 1) return false
+            if (before.lastRound && !after.lastRound) return false
+            if (!before.lastRound && after.lastRound && before.drawCount != 1) return false
+            return true
+        }
+
+        /** Finds the drawn and discarded literature cards, or null if the draw pile does not match. */
+        private fun literatureChange(before: GameTableState, after: GameTableState): LiteratureChange? {
             val hasDraw = before.drawCount > 0
             if (after.drawCount != before.drawCount - (if (hasDraw) 1 else 0)) return null
             val drawn = if (hasDraw) after.literature.lastOrNull() ?: return null else null
             val discarded = if (hasDraw && before.literature.size == 6) {
                 before.literature.first()
             } else null
+            val change = LiteratureChange(drawn, discarded)
+            return if (matchesLiteratureAndDiscard(before, after, change)) change else null
+        }
+
+        /** Checks literature, discard count and discard top against the expected change. */
+        private fun matchesLiteratureAndDiscard(
+            before: GameTableState,
+            after: GameTableState,
+            change: LiteratureChange
+        ): Boolean {
+            val drawn = change.drawn
+            val discarded = change.discarded
             val expectedLiterature = when {
                 drawn == null -> before.literature
                 discarded != null -> before.literature.drop(1) + drawn
                 else -> before.literature + drawn
             }
-            if (after.literature != expectedLiterature) return null
-            if (after.discardCount != before.discardCount + (if (discarded != null) 1 else 0)) return null
-            if (after.discardTop != (discarded ?: before.discardTop)) return null
-
-            return ResearchTransition(before, after, handIndex, card, drawn, discarded)
+            if (after.literature != expectedLiterature) return false
+            if (after.discardCount != before.discardCount + (if (discarded != null) 1 else 0)) return false
+            return after.discardTop == (discarded ?: before.discardTop)
         }
 
         private fun matchesHandAndPlayers(
