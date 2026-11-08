@@ -398,8 +398,6 @@ class FacultyGameScene : BoardGameScene(
 
         if (drawWarmupFinished || isBusyPresenting()) return
 
-        val isBusy = isStartingGame || isDrawingCard || waitingForRefresh
-        if (drawWarmupFinished || isBusy) return
 
         val layer = animationLayer ?: return
         addWarmUpSprites(state, layer)
@@ -424,6 +422,7 @@ class FacultyGameScene : BoardGameScene(
 
     /** Whether a deal, a draw or a pending host refresh already blocks input. */
     private fun isBusyPresenting(): Boolean = isStartingGame || isDrawingCard || waitingForRefresh
+
 
     /** Creates the invisible sprites that the warm-up movement uses. */
     private fun addWarmUpSprites(state: GameTableState, layer: Pane<ComponentView>) {
@@ -1338,7 +1337,8 @@ class FacultyGameScene : BoardGameScene(
         val matchingCards = previousHand.map { it.card } == transition.before.handCards &&
             previousChoices.map { it.card } == transition.before.drawnChoices
         val enoughSprites = drawSprites.size >= previousHand.size + movingChoices.size
-        if (hand == null || layer == null || !matchingCards || !enoughSprites) {
+        val canAnimate = matchingCards && enoughSprites
+        if (hand == null || layer == null || !canAnimate) {
             renderFrame(transition.after)
             return
         }
