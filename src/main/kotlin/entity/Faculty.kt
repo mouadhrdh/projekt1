@@ -5,7 +5,8 @@ import tools.aqua.bgw.util.Stack
 /**
  * Fakultät, also ein Spieler
  *
- * Sie besitzt Handkarten, vier offene Forschungsstapel (einen pro Teilgebiet), ihre Veröffentlichungen, AP und Forschungspunkte
+ * Sie besitzt Handkarten, vier offene Forschungsstapel
+ * (einen pro Teilgebiet), ihre Veröffentlichungen, AP und Forschungspunkte
  *
  * @constructor Erzeugt eine Fakultät ohne Punkte und ohne Karten
  * @property name Name der Fakultät
