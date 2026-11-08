@@ -7,6 +7,13 @@ import tools.aqua.bgw.components.uicomponents.Label
 import tools.aqua.bgw.event.MouseButtonType
 import tools.aqua.bgw.event.MouseEvent
 
+/**
+ * Enthält Unit-Tests für die HotseatScene.
+ *
+ * Überprüft die korrekte Initialisierung der Szene, die Aktualisierung
+ * der Spieleranzeige beim Spielerwechsel sowie die Ausführung
+ * der übergebenen Aktion beim Anklicken des Bereit-Buttons.
+ */
 class HotseatSceneTest {
 
     /**

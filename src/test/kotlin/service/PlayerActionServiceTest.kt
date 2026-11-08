@@ -421,6 +421,15 @@ class PlayerActionServiceTest {
         assertTrue(faculty.handCards.contains(card))
     }
 
+    /**
+     * Überprüft das Verhalten der Aktion „Neue Idee gewinnen“,
+     * wenn der Nachziehstapel leer ist.
+     *
+     * Dabei wird geprüft, ob:
+     * - die Aktion mit einer leeren Nachziehstapel fehlschlägt.
+     * - eine IllegalStateException ausgelöst wird.
+     * - die Handkarten und Aktionspunkte des Spielers unverändert bleiben.
+     */
     @Test
     fun testGainNewIdeaWithEmptyDrawStack() {
         val rootService = setupGame()

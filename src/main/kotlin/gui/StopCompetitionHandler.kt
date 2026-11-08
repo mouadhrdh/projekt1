@@ -5,6 +5,13 @@ import service.PlayableAction
 import service.RootService
 import service.playableActions
 
+/**
+ * Verarbeitet die Aktion „Konkurrenz ausbremsen“ und prüft,
+ * ob das angeklickte Ziel für diese Aktion gültig ist.
+ *
+ * @property rootService Zugriff auf die Services des Spiels.
+ * @property showError Funktion zum Anzeigen von Fehlermeldungen in der Spielansicht.
+ */
 class StopCompetitionHandler(
     private val rootService: RootService,
     private val showError: (String) -> Unit
@@ -29,6 +36,13 @@ class StopCompetitionHandler(
         }
     }
 
+    /**
+     * Enthält statische Hilfsfunktionen und Konstanten für
+     * den StopCompetitionHandler.
+     *
+     * Dazu gehören die Standardfehlermeldung und die Prüfung,
+     * ob die Aktion „Konkurrenz ausbremsen“ verfügbar ist.
+     */
     companion object {
         /** Meldung, falls der Service eine Ablehnung ohne Text meldet. */
         private const val DEFAULT_ERROR = "Die Aktion ist nicht möglich."
