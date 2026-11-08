@@ -73,11 +73,11 @@ class HotseatScene(
         }
     }
 
-    fun setNextPlayer(PlayerName: String){
-        this.nextPlayerName = PlayerName
-        playerTurnLabel.text = "$PlayerName ist dran"
+    fun setNextPlayer(playerName: String){
+        this.nextPlayerName = playerName
+        playerTurnLabel.text = "$playerName ist dran"
 
-        instructionLabel.text = "Gib das Gerät an $PlayerName weiter."
+        instructionLabel.text = "Gib das Gerät an $playerName weiter."
     }
 }
 
