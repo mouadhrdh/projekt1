@@ -33,7 +33,18 @@ internal data class CompetitionTransition(
             if (target.playerIndex !in before.players.indices || target.playerIndex == before.currentPlayerIndex) {
                 return null
             }
-            val card = before.players[target.playerIndex].research.getValue(target.suit).lastOrNull() ?: return null
+            val researchStack = before.players[target.playerIndex]
+                .research[target.suit]
+
+            if (researchStack == null) {
+                return null
+            }
+
+            val card = researchStack.lastOrNull()
+
+            if (card == null) {
+                return null
+            }
             if (!matchesTable(before, after, card)) return null
             if (!matchesPlayers(before, after, target)) return null
             return CompetitionTransition(before, after, target, card)

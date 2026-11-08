@@ -186,7 +186,12 @@ internal class JavaSoundOutput(
             startedAt - previousTyping < MINIMUM_TYPING_INTERVAL_NANOS
         ) return
         val voices = pools[command.effect].orEmpty()
-        val clip = voices.firstOrNull { !it.isRunning } ?: return
+
+        if (voices.none { !it.isRunning }) {
+            return
+        }
+
+        val clip = voices.first { !it.isRunning }
         quiet {
             clip.framePosition = 0
             clip.start()
@@ -229,8 +234,12 @@ internal class JavaSoundOutput(
 }
 
 private fun openSoundClip(effect: SoundEffect): Clip? = createClip { clip ->
-    val resource = JavaSoundOutput::class.java.classLoader.getResource(effect.resource)
-        ?: throw IllegalArgumentException("Missing sound resource")
+    val resource =
+        JavaSoundOutput::class.java.classLoader.getResource(effect.resource)
+
+    if (resource == null) {
+        throw IllegalArgumentException("Missing sound resource")
+    }
     AudioSystem.getAudioInputStream(resource).use { stream -> clip.open(stream) }
     if (clip.isControlSupported(FloatControl.Type.MASTER_GAIN)) {
         val gain = clip.getControl(FloatControl.Type.MASTER_GAIN) as FloatControl
