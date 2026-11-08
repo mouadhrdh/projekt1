@@ -112,6 +112,7 @@ internal fun publicationFill(
  * @param alignment Ausrichtung des Texts im Textfeld
  * @preturn Das konfigurierte Textfeld
  */
+@Suppress("LongParameterList")
 internal fun publicationText(
     x: Int, y: Int, width: Int, height: Int,
     value: String,

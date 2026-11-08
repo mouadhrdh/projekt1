@@ -125,6 +125,7 @@ class PlayerTableState(
  * @throws IllegalArgumentException if player count, active index, card counts
  * or displayed AP are outside the documented ranges.
  */
+@Suppress("LongParameterList")
 class GameTableState(
     players: List<PlayerTableState>,
     val currentPlayerIndex: Int,
