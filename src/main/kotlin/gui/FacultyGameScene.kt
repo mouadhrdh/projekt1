@@ -280,29 +280,11 @@ class FacultyGameScene : BoardGameScene(
         if (!state.lastRound) dismissLastRoundNotice()
         val previous = tableState
         val drawRequested = waitingForRefresh && highlightedAction == GameAction.GAIN_IDEA
-        val handIndex = (selection.selectedTarget as? GameTarget.Hand)?.index
-        val literatureIndex = (selection.selectedTarget as? GameTarget.Literature)?.index
-        val researchTarget = selection.selectedTarget as? GameTarget.Research
-        val publication = if (waitingForRefresh && highlightedAction == GameAction.PUBLISH_RESEARCH &&
-            previous != null && researchTarget != null) {
-            PublicationTransition.from(previous, state, researchTarget)
-        } else null
-        val competition = if (waitingForRefresh && highlightedAction == GameAction.STOP_COMPETITION &&
-            previous != null && researchTarget != null) {
-            CompetitionTransition.from(previous, state, researchTarget)
-        } else null
-        val literature = if (waitingForRefresh && highlightedAction == GameAction.USE_LITERATURE &&
-            previous != null && literatureIndex != null) {
-            LiteratureTransition.from(previous, state, literatureIndex)
-        } else null
-        val strategy = if (waitingForRefresh && highlightedAction == GameAction.ADJUST_STRATEGY &&
-            previous != null) {
-            StrategyTransition.from(previous, state, selection.selectedTarget)
-        } else null
-        val isResearchTransition = waitingForRefresh && highlightedAction == GameAction.ADVANCE_RESEARCH
-        val research = if (isResearchTransition && previous != null && handIndex != null) {
-            ResearchTransition.from(previous, state, handIndex)
-        } else null
+        val publication = requestedPublication(previous, state)
+        val competition = requestedCompetition(previous, state)
+        val literature = requestedLiterature(previous, state)
+        val strategy = requestedStrategy(previous, state)
+        val research = requestedResearch(previous, state)
         if (publication != null) {
             animatePublication(publication)
         } else if (competition != null) {
@@ -320,6 +302,50 @@ class FacultyGameScene : BoardGameScene(
             cancelCardPresentation()
             renderFrame(state)
         }
+    }
+
+    /** Recognizes a publication requested by the active player's selected research pile. */
+    private fun requestedPublication(previous: GameTableState?, state: GameTableState): PublicationTransition? {
+        val researchTarget = selection.selectedTarget as? GameTarget.Research
+        return if (waitingForRefresh && highlightedAction == GameAction.PUBLISH_RESEARCH &&
+            previous != null && researchTarget != null) {
+            PublicationTransition.from(previous, state, researchTarget)
+        } else null
+    }
+
+    /** Recognizes an accepted request to move an opponent's research card to the discard. */
+    private fun requestedCompetition(previous: GameTableState?, state: GameTableState): CompetitionTransition? {
+        val researchTarget = selection.selectedTarget as? GameTarget.Research
+        return if (waitingForRefresh && highlightedAction == GameAction.STOP_COMPETITION &&
+            previous != null && researchTarget != null) {
+            CompetitionTransition.from(previous, state, researchTarget)
+        } else null
+    }
+
+    /** Recognizes the selected literature card in an authoritative service refresh. */
+    private fun requestedLiterature(previous: GameTableState?, state: GameTableState): LiteratureTransition? {
+        val literatureIndex = (selection.selectedTarget as? GameTarget.Literature)?.index
+        return if (waitingForRefresh && highlightedAction == GameAction.USE_LITERATURE &&
+            previous != null && literatureIndex != null) {
+            LiteratureTransition.from(previous, state, literatureIndex)
+        } else null
+    }
+
+    /** Recognizes either phase of the pending strategy action. */
+    private fun requestedStrategy(previous: GameTableState?, state: GameTableState): StrategyTransition? {
+        return if (waitingForRefresh && highlightedAction == GameAction.ADJUST_STRATEGY &&
+            previous != null) {
+            StrategyTransition.from(previous, state, selection.selectedTarget)
+        } else null
+    }
+
+    /** Recognizes the requested hand card's accepted research transition. */
+    private fun requestedResearch(previous: GameTableState?, state: GameTableState): ResearchTransition? {
+        val handIndex = (selection.selectedTarget as? GameTarget.Hand)?.index
+        val isResearchTransition = waitingForRefresh && highlightedAction == GameAction.ADVANCE_RESEARCH
+        return if (isResearchTransition && previous != null && handIndex != null) {
+            ResearchTransition.from(previous, state, handIndex)
+        } else null
     }
 
     /** Masks private cards in place, keeping the public table stable while Hotseat enters. */
@@ -1331,19 +1357,27 @@ class FacultyGameScene : BoardGameScene(
         soundFeedback(SoundEffect.CARD_MOVE)
         drawAnimationRunning = true
         var flightStarted = false
-        val ready = DelayAnimation(32).apply {
-            onFinished = {
-                if (!completed && !flightStarted && version == presentationVersion) {
-                    flightStarted = true
-                    previousHand.forEach { if (it.opacity != 0.0) it.opacity = 0.0 }
-                    previousChoices.forEach { if (it.opacity != 0.0) it.opacity = 0.0 }
-                    selection.reset()
-                    layer.opacity = 1.0
-                    if (!playAnimation(timeline)) complete()
-                }
-            }
+        val ready = strategyReadiness(version, { !completed && !flightStarted }) {
+            flightStarted = true
+            hideStrategySources(previousHand + previousChoices)
+            selection.reset()
+            layer.opacity = 1.0
+            if (!playAnimation(timeline)) complete()
         }
         if (!playAnimation(ready)) complete()
+    }
+
+    /** Starts an uncompleted strategy flight once the client is ready and its snapshot is still current. */
+    private fun strategyReadiness(version: Int, canStart: () -> Boolean, startFlight: () -> Unit): DelayAnimation =
+        DelayAnimation(32).apply {
+            onFinished = {
+                if (canStart() && version == presentationVersion) startFlight()
+            }
+        }
+
+    /** Hides the retained source cards only when their moving artwork starts. */
+    private fun hideStrategySources(sources: List<GameCardView>) {
+        sources.forEach { if (it.opacity != 0.0) it.opacity = 0.0 }
     }
 
     /** Prepares only the changing cards and popup while every public root stays mounted. */
@@ -1484,6 +1518,22 @@ class FacultyGameScene : BoardGameScene(
         val after = transition.after
         val hand = requireNotNull(handLayer)
         selection.reset()
+        settleStrategyChoices(transition, hand, previousHand)
+        rebindStrategyHand(after, hand)
+        updateStrategyDiscard(after)
+        tableState = after
+        updateCardCounters(after)
+        animationLayer?.opacity = 0.0
+        drawAnimationRunning = false
+        isDrawingCard = false
+        preparedStrategyAnimation = null
+        refreshSelectionStyles()
+    }
+
+    /** Reveals the newly offered choices or removes the completed choice popup. */
+    private fun settleStrategyChoices(
+        transition: StrategyTransition, hand: Pane<GameCardView>, previousHand: List<GameCardView>
+    ) {
         if (transition.opening) {
             val discarded = previousHand[transition.selectedIndex]
             discarded.onCardClicked = null
@@ -1497,6 +1547,10 @@ class FacultyGameScene : BoardGameScene(
             targetCards.removeAll(choices)
             strategyChoiceWidgets.clear()
         }
+    }
+
+    /** Rebinds the surviving hand widgets to their current positions and selection targets. */
+    private fun rebindStrategyHand(after: GameTableState, hand: Pane<GameCardView>) {
         targetCards.removeAll { it.first is GameTarget.Hand }
         hand.components.forEachIndexed { index, view ->
             val x = handCardX(index, after.handCards.size) - hand.posX
@@ -1506,6 +1560,10 @@ class FacultyGameScene : BoardGameScene(
             view.onCardClicked = { chooseTarget(target) }
             targetCards += target to view
         }
+    }
+
+    /** Updates the discarded face and its counter after the strategy cards have landed. */
+    private fun updateStrategyDiscard(after: GameTableState) {
         val top = after.discardTop
         discardFace?.let { face ->
             if (top != null) {
@@ -1520,13 +1578,6 @@ class FacultyGameScene : BoardGameScene(
             it.text = "${after.discardCount} Karten"
             it.opacity = if (top == null) 0.0 else 1.0
         }
-        tableState = after
-        updateCardCounters(after)
-        animationLayer?.opacity = 0.0
-        drawAnimationRunning = false
-        isDrawingCard = false
-        preparedStrategyAnimation = null
-        refreshSelectionStyles()
     }
 
     /** Presents only a validated, completed service update; the model is never changed here. */
