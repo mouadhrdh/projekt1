@@ -33,85 +33,196 @@ class ResearchRetainedRenderTest {
     @Test
     fun sourceCardsRemainVisibleUntilReadyAndLiteratureFacesChangeOnlyOnArrival() {
         for (caseIndex in listOf(0, 2)) {
-            val fixture = Fixture(caseIndex)
-            val roots = fixture.scene.components.toList()
-            val pool = fixture.pool()
-            val hand = handPane(fixture.scene)
-            val oldHand = handCards(fixture.scene)
-            val slots = literatureSlots(fixture.scene)
-            val oldFaces = slots.map { it.card }
-            val oldOpacities = slots.map { it.opacity }
-            val oldPositions = slots.map { it.posX to it.posY }
-            val oldLiterature = fixture.game.centralLiterature.toList()
-            val selected = fixture.active.handCards[1]
-            val drawn = fixture.game.drawStack.peek()
-            val inventory = allCards(fixture.game)
-            val warmup = artworkWarmup(roots)
-            val points = fixture.active.actionPoints
-
-            fixture.play(1)
-
-            val timeline = requireNotNull(fixture.scene.preparedResearchAnimation)
-            val ready = readiness(fixture.scene)
-            val committed = modelContents(fixture.game)
-            val sounds = fixture.sounds.toList()
-            assertEquals(16, ready.duration)
-            assertFalse(timeline.isRunning)
-            assertEquals(0.0, fixture.layer().opacity)
-            assertEquals(1.0, hand.opacity)
-            assertTrue(oldHand.all { it.opacity == 1.0 && it.isDisabled })
-            assertEquals(-5.0, oldHand[1].posY)
-            assertEquals(oldFaces, slots.map { it.card })
-            assertEquals(oldOpacities, slots.map { it.opacity })
-            assertEquals(oldPositions, slots.map { it.posX to it.posY })
-            assertTrue(warmup.visual is ColorVisual)
-            assertEquals(0.0, (warmup.visual as ColorVisual).transparency)
-            assertEquals(points - 1, fixture.active.actionPoints)
-            assertSame(selected, fixture.active.researchActivity.getValue(selected.suit).peek())
-            assertEquals(1, fixture.refreshes)
-            assertEquals(1, fixture.game.log.size)
-            click(actionButton(fixture.scene))
-            oldHand.forEach(::click)
-            assertEquals(committed, modelContents(fixture.game))
-
-            finish(ready)
-            assertTrue(timeline.isRunning)
-            assertEquals(1.0, fixture.layer().opacity)
-            assertEquals(0.0, hand.opacity)
-            assertEquals(oldFaces, slots.map { it.card })
-            assertEquals(oldPositions, slots.map { it.posX to it.posY })
-            if (caseIndex == 2) assertTrue(slots.all { it.opacity == 0.0 })
-            else assertEquals(oldOpacities, slots.map { it.opacity })
-            val flights = movements(timeline)
-            assertEquals(if (caseIndex == 2) 11 else 5, flights.size)
-            assertTrue(flights.all { it.componentView is Label && it.componentView in pool && it.persist })
-            assertTrue(flights.all { it.duration == 280 })
-            val played = flights.single { imagePath(it.componentView) == imagePath(selected) }
-            assertEquals(789.0, played.fromY)
-            val draw = flights.single { imagePath(it.componentView) == imagePath(drawn) }
-            assertEquals(658.0, draw.fromX)
-            assertEquals(459.0, draw.fromY)
-            assertEquals(1000, draw.componentView.zIndex)
-            assertEquals(2000, deckMask(pool).zIndex)
-            assertEquals(1.0, deckMask(pool).opacity)
-            finish(ready)
-            assertSame(timeline, fixture.scene.preparedResearchAnimation)
-            assertEquals(0.0, hand.opacity)
-
-            finish(timeline)
-            finish(timeline)
-            finish(ready)
-            assertResearchSettled(fixture, roots, pool, oldHand.filterIndexed { index, _ -> index != 1 })
-            assertEquals(if (caseIndex == 2) oldLiterature.drop(1) + drawn else oldLiterature + drawn,
-                fixture.game.centralLiterature)
-            assertEquals(fixture.game.centralLiterature.map(::face), visibleLiterature(fixture.scene).map { it.card })
-            assertTrue(slots.all { it in literatureSlots(fixture.scene) })
-            assertEquals(committed, modelContents(fixture.game))
-            assertEquals(sounds, fixture.sounds)
-            assertEquals(1, fixture.sounds.count { it == SoundEffect.CARD_MOVE })
-            assertEquals(inventory.toSet(), allCards(fixture.game).toSet())
-            assertEquals(52, allCards(fixture.game).size)
+            val state = prepareResearchCase(caseIndex)
+            assertResearchStateBeforeReady(state)
+            finish(state.ready)
+            assertResearchFlightAfterReady(state)
+            assertResearchStateAfterArrival(state)
         }
+    }
+
+    /**
+     * Stores the original game and GUI state needed throughout a research animation test.
+     */
+    private data class ResearchCaseState(
+        val caseIndex: Int,
+        val fixture: Fixture,
+        val roots: List<ComponentView>,
+        val pool: List<ComponentView>,
+        val hand: Pane<*>,
+        val oldHand: List<GameCardView>,
+        val slots: List<GameCardView>,
+        val oldFaces: List<*>,
+        val oldOpacities: List<Double>,
+        val oldPositions: List<Pair<Double, Double>>,
+        val oldLiterature: List<ResearchCard>,
+        val selected: ResearchCard,
+        val drawn: ResearchCard,
+        val inventory: List<ResearchCard>,
+        val warmup: Label,
+        val points: Int,
+        val timeline: Animation,
+        val ready: DelayAnimation,
+        val committed: List<Any>,
+        val sounds: List<SoundEffect>
+    )
+
+    /**
+     * Creates a research test fixture and captures the original GUI and game state.
+     *
+     * Starts the research action and stores the prepared animations and committed
+     * model state for the subsequent readiness and arrival checks.
+     */
+    private fun prepareResearchCase(caseIndex: Int): ResearchCaseState {
+        val fixture = Fixture(caseIndex)
+        val roots = fixture.scene.components.toList()
+        val pool = fixture.pool()
+        val hand = handPane(fixture.scene)
+        val oldHand = handCards(fixture.scene)
+        val slots = literatureSlots(fixture.scene)
+        val oldFaces = slots.map { it.card }
+        val oldOpacities = slots.map { it.opacity }
+        val oldPositions = slots.map { it.posX to it.posY }
+        val oldLiterature = fixture.game.centralLiterature.toList()
+        val selected = fixture.active.handCards[1]
+        val drawn = fixture.game.drawStack.peek()
+        val inventory = allCards(fixture.game)
+        val warmup = artworkWarmup(roots)
+        val points = fixture.active.actionPoints
+
+        fixture.play(1)
+
+        return ResearchCaseState(
+            caseIndex, fixture, roots, pool, hand, oldHand, slots,
+            oldFaces, oldOpacities, oldPositions, oldLiterature,
+            selected, drawn, inventory, warmup, points,
+            requireNotNull(fixture.scene.preparedResearchAnimation),
+            readiness(fixture.scene),
+            modelContents(fixture.game),
+            fixture.sounds.toList()
+        )
+    }
+
+    /**
+     * Verifies that the original cards remain visible while the research
+     * animation is waiting for its readiness event.
+     *
+     * Also checks the committed action points, research activity, refresh count
+     * and protection against additional clicks.
+     */
+    private fun assertResearchStateBeforeReady(state: ResearchCaseState) {
+        val fixture = state.fixture
+
+        assertEquals(16, state.ready.duration)
+        assertFalse(state.timeline.isRunning)
+        assertEquals(0.0, fixture.layer().opacity)
+        assertEquals(1.0, state.hand.opacity)
+        assertTrue(state.oldHand.all { it.opacity == 1.0 && it.isDisabled })
+        assertEquals(-5.0, state.oldHand[1].posY)
+        assertEquals(state.oldFaces, state.slots.map { it.card })
+        assertEquals(state.oldOpacities, state.slots.map { it.opacity })
+        assertEquals(state.oldPositions, state.slots.map { it.posX to it.posY })
+        assertTrue(state.warmup.visual is ColorVisual)
+        assertEquals(0.0, (state.warmup.visual as ColorVisual).transparency)
+        assertEquals(state.points - 1, fixture.active.actionPoints)
+        assertSame(
+            state.selected,
+            fixture.active.researchActivity.getValue(state.selected.suit).peek()
+        )
+        assertEquals(1, fixture.refreshes)
+        assertEquals(1, fixture.game.log.size)
+
+        click(actionButton(fixture.scene))
+        state.oldHand.forEach(::click)
+
+        assertEquals(state.committed, modelContents(fixture.game))
+    }
+
+    /**
+     * Verifies the research card movements after the readiness event.
+     *
+     * Checks the retained literature faces, animation durations, flight positions,
+     * sprite pool and deck mask while the animation is running.
+     */
+    private fun assertResearchFlightAfterReady(state: ResearchCaseState) {
+        val fixture = state.fixture
+        val slots = state.slots
+
+        assertTrue(state.timeline.isRunning)
+        assertEquals(1.0, fixture.layer().opacity)
+        assertEquals(0.0, state.hand.opacity)
+        assertEquals(state.oldFaces, slots.map { it.card })
+        assertEquals(state.oldPositions, slots.map { it.posX to it.posY })
+
+        if (state.caseIndex == 2) {
+            assertTrue(slots.all { it.opacity == 0.0 })
+        } else {
+            assertEquals(state.oldOpacities, slots.map { it.opacity })
+        }
+
+        val flights = movements(state.timeline)
+        assertEquals(if (state.caseIndex == 2) 11 else 5, flights.size)
+        assertTrue(flights.all {
+            it.componentView is Label && it.componentView in state.pool && it.persist
+        })
+        assertTrue(flights.all { it.duration == 280 })
+
+        val played = flights.single {
+            imagePath(it.componentView) == imagePath(state.selected)
+        }
+        assertEquals(789.0, played.fromY)
+
+        val draw = flights.single {
+            imagePath(it.componentView) == imagePath(state.drawn)
+        }
+        assertEquals(658.0, draw.fromX)
+        assertEquals(459.0, draw.fromY)
+        assertEquals(1000, draw.componentView.zIndex)
+        assertEquals(2000, deckMask(state.pool).zIndex)
+        assertEquals(1.0, deckMask(state.pool).opacity)
+
+        finish(state.ready)
+        assertSame(state.timeline, fixture.scene.preparedResearchAnimation)
+        assertEquals(0.0, state.hand.opacity)
+    }
+
+    /**
+     * Completes the research animation and verifies the final game and GUI state.
+     *
+     * Checks the updated literature, retained widgets, sound feedback and
+     * preservation of all 52 cards after the animation has finished.
+     */
+    private fun assertResearchStateAfterArrival(state: ResearchCaseState) {
+        val fixture = state.fixture
+
+        finish(state.timeline)
+        finish(state.timeline)
+        finish(state.ready)
+
+        assertResearchSettled(
+            fixture,
+            state.roots,
+            state.pool,
+            state.oldHand.filterIndexed { index, _ -> index != 1 }
+        )
+
+        val expectedLiterature = if (state.caseIndex == 2) {
+            state.oldLiterature.drop(1) + state.drawn
+        } else {
+            state.oldLiterature + state.drawn
+        }
+
+        assertEquals(expectedLiterature, fixture.game.centralLiterature)
+        assertEquals(
+            fixture.game.centralLiterature.map(::face),
+            visibleLiterature(fixture.scene).map { it.card }
+        )
+        assertTrue(state.slots.all { it in literatureSlots(fixture.scene) })
+        assertEquals(state.committed, modelContents(fixture.game))
+        assertEquals(state.sounds, fixture.sounds)
+        assertEquals(1, fixture.sounds.count { it == SoundEffect.CARD_MOVE })
+        assertEquals(state.inventory.toSet(), allCards(fixture.game).toSet())
+        assertEquals(52, allCards(fixture.game).size)
     }
 
     /** A rejected native start may settle immediately, but a delayed readiness event must remain inert afterward. */

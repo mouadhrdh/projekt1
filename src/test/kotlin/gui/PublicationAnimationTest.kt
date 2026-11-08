@@ -48,23 +48,85 @@ class PublicationAnimationTest {
         fixture.play()
 
         val animation = requireNotNull(fixture.scene.preparedPublicationAnimation)
+        val committed = assertPublicationCommitted(
+            fixture,
+            before,
+            group,
+            roots,
+            pool,
+            sourceButton,
+            publicationButton,
+            animation
+        )
+
+        assertRepeatedClicksDoNotCommitAgain(
+            fixture,
+            animation,
+            committed,
+            sourceButton,
+            publicationButton
+        )
+
+        finishPublicationAnimation(
+            fixture,
+            animation,
+            committed,
+            roots,
+            pool,
+            inventory,
+            publicationButton,
+            group
+        )
+    }
+
+    /**
+     * Verifies that an accepted publication commits all game changes exactly once.
+     *
+     * Checks the action points, score, research piles, publications and log entry.
+     * Also verifies that the existing table widgets and sprite pool are retained
+     * while the publication animation is prepared.
+     */
+    private fun assertPublicationCommitted(
+        fixture: Fixture,
+        before: Snapshot,
+        group: List<ResearchCard>,
+        roots: List<ComponentView>,
+        pool: List<ComponentView>,
+        sourceButton: Button,
+        publicationButton: Button,
+        animation: SequentialAnimation
+    ): Snapshot {
         val expectedResearch = before.research.mapIndexed { index, piles ->
-            if (index == fixture.activeIndex) piles + (fixture.suit to emptyList()) else piles
+            if (index == fixture.activeIndex) {
+                piles + (fixture.suit to emptyList())
+            } else {
+                piles
+            }
         }
+
         val expectedGroups = before.publications.mapIndexed { index, groups ->
-            if (index == fixture.activeIndex) groups + listOf(group) else groups
+            if (index == fixture.activeIndex) {
+                groups + listOf(group)
+            } else {
+                groups
+            }
         }
-        assertEquals(before.copy(
-            points = before.points.mapIndexed { index, points ->
-                if (index == fixture.activeIndex) points - 2 else points
-            },
-            scores = before.scores.mapIndexed { index, score ->
-                if (index == fixture.activeIndex) score + 6 else score
-            },
-            research = expectedResearch,
-            publications = expectedGroups,
-            log = before.log + "${fixture.active.name}: Forschung publizieren"
-        ), snapshot(fixture))
+
+        assertEquals(
+            before.copy(
+                points = before.points.mapIndexed { index, points ->
+                    if (index == fixture.activeIndex) points - 2 else points
+                },
+                scores = before.scores.mapIndexed { index, score ->
+                    if (index == fixture.activeIndex) score + 6 else score
+                },
+                research = expectedResearch,
+                publications = expectedGroups,
+                log = before.log + "${fixture.active.name}: Forschung publizieren"
+            ),
+            snapshot(fixture)
+        )
+
         assertEquals(1, fixture.refreshes)
         assertSameWidgets(roots, fixture.scene.components)
         assertSameWidgets(pool, fixture.spritePool())
@@ -72,11 +134,33 @@ class PublicationAnimationTest {
         assertTrue(publicationButton.isDisabled)
         assertTrue(fixture.button().isDisabled)
         assertTrue(nextButton(fixture.scene).isDisabled)
+
         val flights = movements(animation)
         assertEquals(group.map(::imagePath), flights.map { imagePath(it.componentView) })
-        assertTrue(flights.all { it.componentView is Label && it.componentView in pool && it.persist })
-        val committed = snapshot(fixture)
+        assertTrue(
+            flights.all {
+                it.componentView is Label &&
+                        it.componentView in pool &&
+                        it.persist
+            }
+        )
 
+        return snapshot(fixture)
+    }
+
+    /**
+     * Verifies that repeated clicks during a prepared publication animation
+     * do not trigger another publication or modify the committed game state.
+     *
+     * Also checks that no publication view is opened before the animation finishes.
+     */
+    private fun assertRepeatedClicksDoNotCommitAgain(
+        fixture: Fixture,
+        animation: SequentialAnimation,
+        committed: Snapshot,
+        sourceButton: Button,
+        publicationButton: Button
+    ) {
         click(sourceButton)
         click(fixture.button())
         click(publicationButton)
@@ -84,7 +168,25 @@ class PublicationAnimationTest {
         assertSame(animation, fixture.scene.preparedPublicationAnimation)
         assertEquals(committed, snapshot(fixture))
         assertTrue(fixture.openedPublications.isEmpty())
+    }
 
+    /**
+     * Completes the publication animation and verifies that the committed game
+     * state remains unchanged.
+     *
+     * Checks that the table widgets and sprite pool are retained, all cards remain
+     * in the game and the publication view can be opened after the animation.
+     */
+    private fun finishPublicationAnimation(
+        fixture: Fixture,
+        animation: SequentialAnimation,
+        committed: Snapshot,
+        roots: List<ComponentView>,
+        pool: List<ComponentView>,
+        inventory: List<ResearchCard>,
+        publicationButton: Button,
+        group: List<ResearchCard>
+    ) {
         finish(animation)
         finish(animation)
 
@@ -100,13 +202,16 @@ class PublicationAnimationTest {
 
         click(publicationButton)
 
-        assertEquals(listOf(fixture.activeIndex to listOf(group.map(::face))), fixture.openedPublications)
+        assertEquals(
+            listOf(fixture.activeIndex to listOf(group.map(::face))),
+            fixture.openedPublications
+        )
+
         fixture.scene.onPublicationsRequested = null
         fixture.scene.showActionError("Test der Publikationsansicht")
         assertTrue(publicationButton.isDisabled)
         assertEquals(committed, snapshot(fixture))
     }
-
     /** The source stays readable until the native client is ready, and readiness cannot replay a settled flight. */
     @Test
     fun publicationReadinessKeepsTheSourceVisibleAndStartsTheHiddenFanOnlyOnce() {
@@ -172,34 +277,71 @@ class PublicationAnimationTest {
         for (count in listOf(8, 10, 11, 12)) {
             for (active in 0..3) {
                 for (suit in CardSuit.entries) {
-                    val fixture = Fixture(playerCount = 4, activeIndex = active, suit = suit, sourceCount = count)
-                    val roots = fixture.scene.components.toList()
-                    val pool = fixture.spritePool()
-                    val group = fixture.sourcePile().peekAll().reversed()
-                    fixture.play()
-                    val timeline = requireNotNull(fixture.scene.preparedPublicationAnimation)
-                    val flights = movements(timeline)
-                    assertEquals(group.map(::imagePath), flights.map { imagePath(it.componentView) })
-                    assertEquals(count, flights.map { it.componentView }.toSet().size)
-                    flights.forEach { flight ->
-                        val context = "$count cards, player $active, $suit"
-                        assertEquals(flight.toX.toInt(),
-                            flight.fromX.toInt() + (flight.toX - flight.fromX).toInt(), "$context x")
-                        assertEquals(flight.toY.toInt(),
-                            flight.fromY.toInt() + (flight.toY - flight.fromY).toInt(), "$context y")
-                        assertCenterInsidePile(flight.fromX, flight.fromY, fixture.sourcePosition())
-                        assertCenterInsidePile(flight.toX, flight.toY, fixture.publicationPosition())
-                        assertEquals(360, flight.duration)
-                        assertTrue(flight.persist && flight.componentView in pool)
-                    }
-                    val committed = snapshot(fixture)
-                    finish(timeline)
-                    assertEquals(committed, snapshot(fixture))
-                    assertSameWidgets(roots, fixture.scene.components)
-                    assertSameWidgets(pool, fixture.spritePool())
+                    verifyFractionalFanFlight(count, active, suit)
                 }
             }
         }
+    }
+
+    /**
+     * Verifies the publication animation and retained components for one fan size, seat and suit.
+     */
+    private fun verifyFractionalFanFlight(count: Int, active: Int, suit: CardSuit) {
+        val fixture = Fixture(
+            playerCount = 4,
+            activeIndex = active,
+            suit = suit,
+            sourceCount = count,
+        )
+        val roots = fixture.scene.components.toList()
+        val pool = fixture.spritePool()
+        val group = fixture.sourcePile().peekAll().reversed()
+
+        fixture.play()
+
+        val timeline = requireNotNull(fixture.scene.preparedPublicationAnimation)
+        val flights = movements(timeline)
+
+        assertEquals(group.map(::imagePath), flights.map { imagePath(it.componentView) })
+        assertEquals(count, flights.map { it.componentView }.toSet().size)
+
+        flights.forEach { flight ->
+            assertFractionalFlightEndpoint(flight, count, active, suit)
+            assertCenterInsidePile(flight.fromX, flight.fromY, fixture.sourcePosition())
+            assertCenterInsidePile(flight.toX, flight.toY, fixture.publicationPosition())
+            assertEquals(360, flight.duration)
+            assertTrue(flight.persist && flight.componentView in pool)
+        }
+
+        val committed = snapshot(fixture)
+        finish(timeline)
+
+        assertEquals(committed, snapshot(fixture))
+        assertSameWidgets(roots, fixture.scene.components)
+        assertSameWidgets(pool, fixture.spritePool())
+    }
+
+    /**
+     * Checks that BGW's integer movement delta reaches the persisted integer endpoint.
+     */
+    private fun assertFractionalFlightEndpoint(
+        flight: MovementAnimation<*>,
+        count: Int,
+        active: Int,
+        suit: CardSuit,
+    ) {
+        val context = "$count cards, player $active, $suit"
+
+        assertEquals(
+            flight.toX.toInt(),
+            flight.fromX.toInt() + (flight.toX - flight.fromX).toInt(),
+            "$context x",
+        )
+        assertEquals(
+            flight.toY.toInt(),
+            flight.fromY.toInt() + (flight.toY - flight.fromY).toInt(),
+            "$context y",
+        )
     }
 
     /** Both the smallest group and all thirteen distinct ranks fly without dropping or duplicating cards. */
