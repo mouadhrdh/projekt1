@@ -19,6 +19,17 @@ import tools.aqua.bgw.visual.ImageVisual
 /** Checks service-backed publication and the private part of the Hotseat handover. */
 class LiveTableIntegrationTest {
 
+    /**
+     * Überprüft, ob die Aktion „Forschung veröffentlichen“ den ausgewählten
+     * eigenen Forschungsstapel korrekt veröffentlicht.
+     *
+     * Dabei wird geprüft, dass:
+     * - die Aktion erst bei einem ausreichend gefüllten Forschungsstapel verfügbar ist.
+     * - ein fremder Forschungsstapel nicht ausgewählt werden kann.
+     * - die Veröffentlichung die Forschungspunkte und Aktionspunkte korrekt aktualisiert.
+     * - die veröffentlichten Karten korrekt in der Spielansicht angezeigt werden.
+     * - die Spielansicht nach erfolgreicher Veröffentlichung genau einmal aktualisiert wird.
+     */
     @Test
     fun publicationUsesTheSelectedOwnPileAndRefreshesOnce() {
         val root = RootService()
@@ -64,6 +75,13 @@ class LiveTableIntegrationTest {
         assertFalse(GameAction.PUBLISH_RESEARCH in after.availableActions)
     }
 
+    /**
+     * Überprüft, ob beim Spielerwechsel ein Übergabezustand erstellt wird,
+     * der die privaten Karten und Aktionsmöglichkeiten des nächsten Spielers verbirgt.
+     *
+     * Außerdem wird geprüft, ob nach der Übergabe die Handkarten und
+     * Aktionsmöglichkeiten des neuen aktiven Spielers korrekt angezeigt werden.
+     */
     @Test
     fun handoverSnapshotKeepsTheNextPlayersHandAndControlsPrivate() {
         val root = RootService()

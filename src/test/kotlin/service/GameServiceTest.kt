@@ -183,7 +183,16 @@ class GameServiceTest {
             gameService.endTurn()
         }
     }
-        @Test
+
+    /**
+     * Überprüft, ob ein neues Spiel mit drei Spielern korrekt erstellt wird.
+     *
+     * Dabei wird geprüft, ob:
+     * - das Spiel erfolgreich initialisiert wird.
+     * - genau drei Spieler erstellt werden.
+     * - die Spielernamen in der angegebenen Reihenfolge übernommen werden.
+     */
+    @Test
     fun testStartNewGamePlayerConfiguration() {
         val rootService = RootService()
         rootService.gameService.startNewGame(listOf("Alice", "Bob", "Charlie"))
@@ -386,6 +395,13 @@ class GameServiceTest {
         assertTrue(winners.isEmpty())
     }
 
+    /**
+     * Überprüft, ob Forschungskarten in einem Forschungsstapel
+     * bei der Berechnung der Endpunktzahl korrekt berücksichtigt werden.
+     *
+     * Dabei wird geprüft, ob drei Karten im Forschungsstapel
+     * drei Forschungspunkte ergeben.
+     */
     @Test
     fun testStartedResearchPoints() {
         val rootService = setupScoringGame("Alice", "Bob")
@@ -401,6 +417,14 @@ class GameServiceTest {
         assertEquals(3, faculty.researchPoints)
     }
 
+    /**
+     * Überprüft die Punktevergabe für eine breite thematische Ausrichtung.
+     *
+     * Dabei wird geprüft, ob die Veröffentlichung von Karten aus allen
+     * vier Forschungsbereichen zusätzliche Forschungspunkte einbringt
+     * und ob bei einer Veröffentlichung aus nur drei Bereichen
+     * die entsprechende Punktzahl korrekt berechnet wird.
+     */
     @Test
     fun testBroadPositioning() {
         val rootService = setupScoringGame("Alice", "Bob")
@@ -427,6 +451,13 @@ class GameServiceTest {
         assertEquals(15, secondFaculty.researchPoints)
     }
 
+    /**
+     * Überprüft die Punktevergabe für eine fokussierte Forschungsausrichtung.
+     *
+     * Dabei wird getestet, ob acht veröffentlichte Karten desselben
+     * Forschungsbereichs, aufgeteilt auf zwei Veröffentlichungen,
+     * korrekt bewertet werden.
+     */
     @Test
     fun testResearchFocus() {
         val rootService = setupScoringGame("Alice", "Bob")
@@ -441,6 +472,15 @@ class GameServiceTest {
         assertEquals(9, faculty.researchPoints)
     }
 
+    /**
+     * Überprüft die Punktevergabe bei einer Mehrheit und bei einem Gleichstand
+     * in einem Forschungsbereich.
+     *
+     * Dabei wird geprüft, ob die Spieler mit der höchsten Anzahl an
+     * veröffentlichten Karten die entsprechenden Punkte erhalten
+     * und wie zusätzliche Veröffentlichungen in anderen Forschungsbereichen
+     * die Gesamtpunktzahl beeinflussen.
+     */
     @Test
     fun testVisibilityMajorityAndTies() {
         val rootService = setupScoringGame("Alice", "Bob", "Charlie")

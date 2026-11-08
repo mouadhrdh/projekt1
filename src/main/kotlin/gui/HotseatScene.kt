@@ -74,6 +74,15 @@ class HotseatScene(
         }
     }
 
+    /**
+     * Setzt den nächsten Spieler und aktualisiert die entsprechenden
+     * Anzeigen in der Spielansicht.
+     *
+     * Zeigt an, welcher Spieler an der Reihe ist, und fordert dazu auf,
+     * das Gerät an diesen Spieler weiterzugeben.
+     *
+     * @param PlayerName Name des nächsten Spielers.
+     */
     fun setNextPlayer(playerName: String){
         this.nextPlayerName = playerName
         playerTurnLabel.text = "$playerName ist dran"
