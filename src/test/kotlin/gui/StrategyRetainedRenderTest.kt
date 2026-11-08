@@ -34,91 +34,140 @@ class StrategyRetainedRenderTest {
     fun bothPhasesAndRepeatedRoundsRetainTheTableAndReuseItsMovers() {
         val fixture = Fixture()
         val roots = fixture.scene.components.toList()
+
+        assertEquals(
+            13,
+            spritePool(fixture.scene).count {
+                imagePath(it)?.startsWith("images/card-faces/") == true
+            },
+        )
+
+        repeat(2) { round ->
+            val oldPoints = runOpeningPhase(fixture)
+            runChoicePhase(fixture, round, oldPoints, roots)
+        }
+    }
+
+    /**
+     * Tests the opening phase of a strategy adjustment, including its animation and commit.
+     */
+    private fun runOpeningPhase(fixture: Fixture): Int {
+        val roots = fixture.scene.components.toList()
+        val hand = handPane(fixture.scene)
+        val pool = spritePool(fixture.scene)
+        val literature = literatureViews(fixture.scene)
+        val audioButton = fixture.audioButton
+
+        val oldHand = handCards(fixture.scene)
+        val oldCards = fixture.active.handCards.toList()
+        val oldPoints = fixture.active.actionPoints
+        val oldDeckSize = fixture.game.drawStack.size
+        val discarded = oldCards[1]
+
+        click(actionButton(fixture.scene, GameAction.ADJUST_STRATEGY))
+        click(oldHand[1])
+
+        val opening = requireNotNull(fixture.scene.preparedStrategyAnimation)
+        assertTrue(oldHand.all { it.opacity == 1.0 })
+        assertEquals(-5.0, oldHand[1].posY)
+        assertTrue(oldHand[1] in hand.components)
+        assertRetainedRoots(roots, fixture.scene.components)
+        assertSame(hand, handPane(fixture.scene))
+        assertSameWidgets(pool, spritePool(fixture.scene))
+        assertSameWidgets(literature, literatureViews(fixture.scene))
+        assertSame(audioButton, fixture.audioButton)
+        assertEquals(1, fixture.audioFactoryCalls)
+        assertTrue(movements(opening).all {
+            it.componentView is Label && it.componentView in pool
+        })
+        assertEquals(oldPoints, fixture.active.actionPoints)
+        assertEquals(oldDeckSize - 2, fixture.game.drawStack.size)
+        assertEquals(oldCards.filter { it !== discarded }, fixture.active.handCards)
+        assertSame(discarded, fixture.game.discardStack.peek())
+
+        val openingCommit = snapshot(fixture)
+        val openingSounds = fixture.sounds.toList()
+
+        finish(opening)
+        finish(opening)
+
+        assertEquals(openingCommit, snapshot(fixture))
+        assertEquals(openingSounds, fixture.sounds)
+        assertSameWidgets(
+            oldHand.filterIndexed { index, _ -> index != 1 },
+            handCards(fixture.scene),
+        )
+        assertRetainedRoots(roots, fixture.scene.components)
+        assertSameWidgets(pool, spritePool(fixture.scene))
+
+        return oldPoints
+    }
+
+    /**
+     * Tests choosing a strategy card, including its animation and final retained table state.
+     */
+    private fun runChoicePhase(
+        fixture: Fixture,
+        round: Int,
+        oldPoints: Int,
+        roots: List<ComponentView>) {
         val hand = handPane(fixture.scene)
         val pool = spritePool(fixture.scene)
         val literature = literatureViews(fixture.scene)
         val audioButton = fixture.audioButton
         val originalInventory = inventory(fixture)
-        assertEquals(13, pool.count { imagePath(it)?.startsWith("images/card-faces/") == true })
 
-        repeat(2) { round ->
-            val oldHand = handCards(fixture.scene)
-            val oldCards = fixture.active.handCards.toList()
-            val oldPoints = fixture.active.actionPoints
-            val oldDeckSize = fixture.game.drawStack.size
-            val discarded = oldCards[1]
+        val survivingHand = handCards(fixture.scene)
+        val choices = choiceCards(fixture.scene)
+        val chosenIndex = round % 2
+        val offeredEntities = fixture.root.playerActionService.strategyChoices
+        val kept = offeredEntities[chosenIndex]
+        val rejected = offeredEntities[1 - chosenIndex]
 
-            click(actionButton(fixture.scene, GameAction.ADJUST_STRATEGY))
-            click(oldHand[1])
+        click(choices[chosenIndex])
 
-            val opening = requireNotNull(fixture.scene.preparedStrategyAnimation)
-            assertTrue(oldHand.all { it.opacity == 1.0 })
-            assertEquals(-5.0, oldHand[1].posY)
-            assertTrue(oldHand[1] in hand.components)
-            assertRetainedRoots(roots, fixture.scene.components)
-            assertSame(hand, handPane(fixture.scene))
-            assertSameWidgets(pool, spritePool(fixture.scene))
-            assertSameWidgets(literature, literatureViews(fixture.scene))
-            assertSame(audioButton, fixture.audioButton)
-            assertEquals(1, fixture.audioFactoryCalls)
-            assertTrue(movements(opening).all { it.componentView is Label && it.componentView in pool })
-            assertEquals(oldPoints, fixture.active.actionPoints)
-            assertEquals(oldDeckSize - 2, fixture.game.drawStack.size)
-            assertEquals(oldCards.filter { it !== discarded }, fixture.active.handCards)
-            assertSame(discarded, fixture.game.discardStack.peek())
-            val openingCommit = snapshot(fixture)
-            val openingSounds = fixture.sounds.toList()
+        val arrival = requireNotNull(fixture.scene.preparedStrategyAnimation)
+        assertTrue(survivingHand.all { it.opacity == 1.0 })
+        assertTrue(choices.all { it.opacity == 1.0 })
+        assertEquals(327.0, choices[chosenIndex].posY)
+        assertRetainedRoots(roots, fixture.scene.components)
+        assertSame(hand, handPane(fixture.scene))
+        assertSameWidgets(pool, spritePool(fixture.scene))
+        assertTrue(movements(arrival).all {
+            it.componentView is Label && it.componentView in pool
+        })
+        assertSame(kept, fixture.active.handCards.last())
+        assertSame(rejected, fixture.game.discardStack.peek())
+        assertEquals(oldPoints - 1, fixture.active.actionPoints)
+        assertEquals(round + 1, fixture.game.log.size)
+        assertEquals((round + 1) * 2, fixture.refreshes)
 
-            finish(opening)
-            finish(opening)
+        val arrivalCommit = snapshot(fixture)
+        val arrivalSounds = fixture.sounds.toList()
 
-            assertEquals(openingCommit, snapshot(fixture))
-            assertEquals(openingSounds, fixture.sounds)
-            assertSameWidgets(oldHand.filterIndexed { index, _ -> index != 1 }, handCards(fixture.scene))
-            assertRetainedRoots(roots, fixture.scene.components)
-            assertSameWidgets(pool, spritePool(fixture.scene))
-            val choices = choiceCards(fixture.scene)
-            val settledHand = handCards(fixture.scene)
-            val chosenIndex = round % 2
-            val offeredEntities = fixture.root.playerActionService.strategyChoices
-            val kept = offeredEntities[chosenIndex]
-            val rejected = offeredEntities[1 - chosenIndex]
+        finish(arrival)
+        finish(arrival)
 
-            click(choices[chosenIndex])
-
-            val arrival = requireNotNull(fixture.scene.preparedStrategyAnimation)
-            assertTrue(settledHand.all { it.opacity == 1.0 })
-            assertTrue(choices.all { it.opacity == 1.0 })
-            assertEquals(327.0, choices[chosenIndex].posY)
-            assertRetainedRoots(roots, fixture.scene.components)
-            assertSame(hand, handPane(fixture.scene))
-            assertSameWidgets(pool, spritePool(fixture.scene))
-            assertTrue(movements(arrival).all { it.componentView is Label && it.componentView in pool })
-            assertSame(kept, fixture.active.handCards.last())
-            assertSame(rejected, fixture.game.discardStack.peek())
-            assertEquals(oldPoints - 1, fixture.active.actionPoints)
-            assertEquals(round + 1, fixture.game.log.size)
-            assertEquals((round + 1) * 2, fixture.refreshes)
-            val arrivalCommit = snapshot(fixture)
-            val arrivalSounds = fixture.sounds.toList()
-
-            finish(arrival)
-            finish(arrival)
-
-            assertEquals(arrivalCommit, snapshot(fixture))
-            assertEquals(arrivalSounds, fixture.sounds)
-            assertNull(fixture.scene.preparedStrategyAnimation)
-            assertSameWidgets(roots, fixture.scene.components)
-            assertSameWidgets(pool, spritePool(fixture.scene))
-            assertSameWidgets(literature, literatureViews(fixture.scene))
-            assertSameWidgets(oldHand.filterIndexed { index, _ -> index != 1 }, handCards(fixture.scene).dropLast(1))
-            assertFalse(handCards(fixture.scene).last() in choices)
-            assertEquals(fixture.active.handCards.map(::face), handCards(fixture.scene).map { it.card })
-            assertEquals(1, fixture.audioFactoryCalls)
-            assertEquals((round + 1) * 2, fixture.sounds.count { it == SoundEffect.CARD_MOVE })
-            assertEquals(originalInventory.size, inventory(fixture).size)
-            assertEquals(originalInventory.toSet(), inventory(fixture).toSet())
-        }
+        assertEquals(arrivalCommit, snapshot(fixture))
+        assertEquals(arrivalSounds, fixture.sounds)
+        assertNull(fixture.scene.preparedStrategyAnimation)
+        assertSameWidgets(roots, fixture.scene.components)
+        assertSameWidgets(pool, spritePool(fixture.scene))
+        assertSameWidgets(literature, literatureViews(fixture.scene))
+        assertSameWidgets(survivingHand, handCards(fixture.scene).dropLast(1))
+        assertFalse(handCards(fixture.scene).last() in choices)
+        assertEquals(
+            fixture.active.handCards.map(::face),
+            handCards(fixture.scene).map { it.card },
+        )
+        assertSame(audioButton, fixture.audioButton)
+        assertEquals(1, fixture.audioFactoryCalls)
+        assertEquals(
+            (round + 1) * 2,
+            fixture.sounds.count { it == SoundEffect.CARD_MOVE },
+        )
+        assertEquals(originalInventory.size, inventory(fixture).size)
+        assertEquals(originalInventory.toSet(), inventory(fixture).toSet())
     }
 
     /** A chosen card is a real hand widget with the hand's resting baseline and its own rebound target index. */
