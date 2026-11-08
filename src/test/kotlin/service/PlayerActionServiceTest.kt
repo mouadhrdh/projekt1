@@ -48,7 +48,7 @@ class PlayerActionServiceTest {
 
         // Legt eine Karte auf den Forschungsstapel des Gegners.
         val card = ResearchCard(CardValue.KING, CardSuit.HEARTS)
-        opponent.researchActivity[CardSuit.HEARTS]!!.push(card)
+        opponent.researchActivity.getValue(CardSuit.HEARTS).push(card)
 
         // Führt die Aktion aus.
         rootService.playerActionService.stopCompetition(
@@ -61,7 +61,7 @@ class PlayerActionServiceTest {
 
         // Prüft, ob die Karte aus dem Forschungsstapel entfernt wurde.
         assertTrue(
-            opponent.researchActivity[CardSuit.HEARTS]!!.isEmpty()
+            opponent.researchActivity.getValue(CardSuit.HEARTS).isEmpty()
         )
 
         // Prüft, ob die entfernte Karte auf dem Ablagestapel liegt.
@@ -84,7 +84,7 @@ class PlayerActionServiceTest {
 
         // Bereitet einen nicht leeren Forschungsstapel vor.
         val card = ResearchCard(CardValue.KING, CardSuit.HEARTS)
-        opponent.researchActivity[CardSuit.HEARTS]!!.push(card)
+        opponent.researchActivity.getValue(CardSuit.HEARTS).push(card)
 
         // Erwartet eine Ausnahme wegen zu weniger Aktionspunkte.
         assertThrows<IllegalStateException> {
@@ -98,7 +98,7 @@ class PlayerActionServiceTest {
         assertEquals(1, current.actionPoints)
         assertEquals(
             card,
-            opponent.researchActivity[CardSuit.HEARTS]!!.pop()
+            opponent.researchActivity.getValue(CardSuit.HEARTS).pop()
         )
     }
 
@@ -117,8 +117,8 @@ class PlayerActionServiceTest {
         val opponent = game.faculties[opponentIndex]
 
         // Leert den ausgewählten Forschungsstapel.
-        while (!opponent.researchActivity[CardSuit.HEARTS]!!.isEmpty()) {
-            opponent.researchActivity[CardSuit.HEARTS]!!.pop()
+        while (!opponent.researchActivity.getValue(CardSuit.HEARTS).isEmpty()) {
+            opponent.researchActivity.getValue(CardSuit.HEARTS).pop()
         }
 
         // Erwartet eine Ausnahme, weil keine Karte entfernt werden kann.
@@ -538,7 +538,7 @@ class PlayerActionServiceTest {
         val initialDrawStackSize = game.drawStack.size
         val initialLiteratureSize = game.centralLiterature.size
         val initialResearchStackSize =
-            faculty.researchActivity[CardSuit.CLUBS]!!.size
+            faculty.researchActivity.getValue(CardSuit.CLUBS).size
 
         rootService.playerActionService.advancedResearch(handCard)
 
@@ -569,7 +569,7 @@ class PlayerActionServiceTest {
         val initialHandSize = faculty.handCards.size
         val initialDrawStackSize = game.drawStack.size
         val initialResearchStackSize =
-            faculty.researchActivity[CardSuit.CLUBS]!!.size
+            faculty.researchActivity.getValue(CardSuit.CLUBS).size
 
         assertThrows(IllegalStateException::class.java) {
             rootService.playerActionService.advancedResearch(handCard)
@@ -580,7 +580,7 @@ class PlayerActionServiceTest {
         assertEquals(initialDrawStackSize, game.drawStack.size)
         assertEquals(
             initialResearchStackSize,
-            faculty.researchActivity[CardSuit.CLUBS]!!.size
+            faculty.researchActivity.getValue(CardSuit.CLUBS).size
         )
     }
 
@@ -817,7 +817,7 @@ class PlayerActionServiceTest {
         faculty.researchPoints = 0
 
         repeat(3) {
-            faculty.researchActivity[suit]!!.push(ResearchCard(CardValue.ACE, suit))
+            faculty.researchActivity.getValue(suit).push(ResearchCard(CardValue.ACE, suit))
         }
 
         rootService.playerActionService.publishResearch(suit)
@@ -840,7 +840,7 @@ class PlayerActionServiceTest {
         val suit = CardSuit.SPADES
 
         repeat(5) {
-            faculty.researchActivity[suit]!!.push(ResearchCard(CardValue.ACE, suit))
+            faculty.researchActivity.getValue(suit).push(ResearchCard(CardValue.ACE, suit))
         }
 
         rootService.playerActionService.publishResearch(suit)
