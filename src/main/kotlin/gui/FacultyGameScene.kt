@@ -1372,7 +1372,11 @@ class FacultyGameScene : BoardGameScene(
         refreshSelectionStyles()
         try {
             callback()
-        } catch (error: Exception) {
+        } catch (error: IllegalStateException) {
+            waitingForRefresh = false
+            refreshSelectionStyles()
+            throw error
+        } catch (error: IllegalArgumentException) {
             waitingForRefresh = false
             refreshSelectionStyles()
             throw error
