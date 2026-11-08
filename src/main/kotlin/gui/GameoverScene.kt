@@ -303,6 +303,7 @@ class GameoverScene(
     }
 
     /** Erzeugt ein transparentes, zentriertes Textfeld ohne Bildressourcen. */
+    @Suppress("LongParameterList")
     private fun resultLabel(
         x: Number, y: Number, width: Number, height: Number,
         text: String, size: Number, color: String = INK

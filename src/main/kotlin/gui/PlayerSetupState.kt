@@ -88,8 +88,8 @@ class PlayerSetupState {
      * @param to Target zero-based position.
      */
     fun movePlayer(from: Int, to: Int) {
-        if (
-            shuffleOrder ||
+        if (shuffleOrder) return
+        if(
             from !in 0 until playerCount ||
             to !in 0 until playerCount ||
             from == to

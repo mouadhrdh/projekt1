@@ -15,6 +15,11 @@ class GameTableStateTest {
     private val firstCard = CardFaceState(CardSuit.SPADES, CardValue.ACE)
     private val secondCard = CardFaceState(CardSuit.CLUBS, CardValue.TWO)
 
+    /**
+     * Überprüft, ob die Sitzplätze bei unterschiedlichen Spielerzahlen
+     * die ursprüngliche Reihenfolge der Spieler beibehalten.
+     * Außerdem wird geprüft, ob ungültige Spielerzahlen abgelehnt werden.
+     */
     @Test
     fun stableSeatsPreserveOriginalPlayerOrder() {
         assertEquals(listOf(0, 2), stableSeats(2))
@@ -24,6 +29,13 @@ class GameTableStateTest {
         assertFailsWith<IllegalArgumentException> { stableSeats(5) }
     }
 
+    /**
+     * Überprüft, ob die Daten eines Spielers unabhängig von den ursprünglichen
+     * veränderbaren Collections bleiben.
+     *
+     * Änderungen an den ursprünglichen Listen und Maps dürfen die gespeicherten
+     * Spielerdaten nicht beeinflussen.
+     */
     @Test
     fun playerSnapshotsDetachNestedCollections() {
         val pile = mutableListOf(firstCard, secondCard)
@@ -44,6 +56,13 @@ class GameTableStateTest {
         assertEquals(listOf(listOf(firstCard)), player.publications)
     }
 
+    /**
+     * Überprüft, ob der Tabellenzustand unabhängig von den ursprünglich
+     * übergebenen veränderbaren Collections bleibt.
+     *
+     * Änderungen an den ursprünglichen Spieler-, Handkarten-, Literatur-
+     * und Aktionslisten dürfen den gespeicherten Zustand nicht verändern.
+     */
     @Test
     fun tableSnapshotsDetachInputCollections() {
         val players = mutableListOf(
@@ -71,6 +90,10 @@ class GameTableStateTest {
         assertEquals(setOf(GameAction.ADVANCE_RESEARCH), state.availableActions)
     }
 
+    /**
+     * Überprüft, ob beim Erstellen eines Tabellenzustands ungültige
+     * Spielerzahlen und ungültige Indizes des aktiven Spielers abgelehnt werden.
+     */
     @Test
     fun tableRejectsInvalidPlayerCountsAndActiveIndices() {
         assertFailsWith<IllegalArgumentException> {
@@ -83,6 +106,10 @@ class GameTableStateTest {
         assertFailsWith<IllegalArgumentException> { table(activeIndex = 2) }
     }
 
+    /**
+     * Überprüft, ob ungültige Anzahlen von Handkarten, Literaturkarten,
+     * Nachziehkarten, Ablagekarten und Aktionspunkten abgelehnt werden.
+     */
     @Test
     fun tableRejectsOutOfRangeDisplayCounts() {
         assertFailsWith<IllegalArgumentException> {
@@ -103,6 +130,11 @@ class GameTableStateTest {
         assertFailsWith<IllegalArgumentException> { table(actionPoints = 3) }
     }
 
+    /**
+     * Überprüft, ob die verfügbaren Aktionen und die Möglichkeit,
+     * den Zug zu beenden, durch die übergebenen Werte bestimmt werden
+     * und nicht automatisch aus den Aktionspunkten berechnet werden.
+     */
     @Test
     fun availabilityIsSuppliedRatherThanCalculatedFromAp() {
         val defaultState = table()
@@ -118,6 +150,10 @@ class GameTableStateTest {
         assertTrue(suppliedState.canEndTurn)
     }
 
+    /**
+     * Überprüft, ob eine nicht verfügbare Aktion abgelehnt wird,
+     * ohne die bisherige Aktions- und Zielauswahl zu verändern.
+     */
     @Test
     fun unavailableActionsPreserveTheCurrentSelection() {
         val selection = GameSelectionState()
@@ -133,6 +169,10 @@ class GameTableStateTest {
         assertEquals(target, selection.selectedTarget)
     }
 
+    /**
+     * Überprüft, ob beim Wechsel der Aktion das bisherige Ziel zurückgesetzt wird
+     * und Aktionen ohne Zielauswahlmodus keine Aktion oder kein Ziel speichern.
+     */
     @Test
     fun changingActionClearsOldTargetsAndIdeasNeedNoTargetMode() {
         val selection = GameSelectionState()
@@ -149,6 +189,11 @@ class GameTableStateTest {
         assertNull(selection.selectedTarget)
     }
 
+    /**
+     * Überprüft, ob Handkarten- und Literaturkarten-Ziele nur innerhalb
+     * der angezeigten Grenzen ausgewählt werden können und zur jeweiligen
+     * Aktion passen.
+     */
     @Test
     fun handAndLiteratureTargetsRespectDisplayedBoundsAndRoutes() {
         val selection = GameSelectionState()
@@ -173,6 +218,13 @@ class GameTableStateTest {
         assertFalse(selection.selectTarget(GameTarget.Hand(0), state))
     }
 
+    /**
+     * Überprüft, ob Forschungsstapel abhängig von der gewählten Aktion
+     * nur unter Beachtung der Besitzverhältnisse ausgewählt werden können.
+     *
+     * Beim Veröffentlichen darf nur der eigene Forschungsstapel ausgewählt
+     * werden, beim Ausbremsen nur der Stapel eines Mitspielers.
+     */
     @Test
     fun researchTargetsRespectOwnershipButDoNotCheckPileContents() {
         val selection = GameSelectionState()
@@ -196,6 +248,10 @@ class GameTableStateTest {
         )
     }
 
+    /**
+     * Überprüft, ob durch das Zurücksetzen der Auswahl sowohl die
+     * ausgewählte Aktion als auch das ausgewählte Ziel gelöscht werden.
+     */
     @Test
     fun resetClearsBothSelections() {
         val selection = GameSelectionState()
@@ -211,7 +267,8 @@ class GameTableStateTest {
         assertNull(selection.selectedTarget)
         assertFalse(selection.selectTarget(GameTarget.Hand(0), table()))
     }
-
+    /** Builds a [GameTableState] with sensible defaults, so each test names only what it changes. */
+    @Suppress("LongParameterList")
     private fun table(
         players: List<PlayerTableState> = listOf(
             PlayerTableState("Anna", 2),

@@ -356,12 +356,45 @@ class IbrahimIdeaRegressionTest {
         click(gainIdeaButton(scene))
 
         val animation = requireNotNull(scene.preparedDrawAnimation)
+        val layer = scene.components.first() as Pane<*>
+        val drawnMovement = assertDrawMovements(animation, layer)
+        val arrived = handCards(scene).last()
+        assertEquals(face(fixture.active.handCards.last()), arrived.card)
+        assertTrue(handCards(scene).all { it.opacity == 0.0 })
+        assertEquals(originalHandPosition, handPane.posX to handPane.posY)
+        assertSameRoots(originalRoots, scene)
+        assertTrue(originalNodes.all { it in componentTree(scene.components) })
+        assertTrue(originalCards.all { it in handCards(scene) })
+        assertTrue(componentTree(scene.components).none { it is CardView })
+        assertCoverHidesDrawnCard(scene, layer, drawnMovement, arrived)
+        val committed = snapshot(fixture.game)
+
+        finish(animation)
+
+        assertEquals(committed, snapshot(fixture.game))
+        assertSameRoots(originalRoots, scene)
+        assertTrue(originalNodes.all { it in componentTree(scene.components) })
+        assertSame(arrived, handCards(scene).last())
+        assertTrue(handCards(scene).all { it.opacity == 1.0 })
+        assertEquals(0.0, layer.opacity)
+        assertEquals(originalHandPosition, handPane.posX to handPane.posY)
+        assertEquals(
+            listOf(416.0, 490.0, 564.0, 638.0, 712.0),
+            handCards(scene).map { handPane.posX + it.posX }
+        )
+        assertEquals(face(fixture.active.handCards.last()), handCards(scene).last().card)
+    }
+
+    /** Checks the native travel animation and returns the movement of the newly drawn card. */
+    private fun assertDrawMovements(
+        animation: SequentialAnimation,
+        layer: Pane<*>
+    ): MovementAnimation<*> {
         assertEquals(1, animation.animations.size)
         val travel = animation.animations.single() as ParallelAnimation
         val movements = travel.animations.map { it as MovementAnimation<*> }
         assertEquals(5, movements.size)
         val drawnMovement = movements.single { it.fromX == 658.0 && it.fromY == 459.0 }
-        val layer = scene.components.first() as Pane<*>
         movements.forEach { movement ->
             assertTrue(movement.componentView is Label)
             assertSame(layer, movement.componentView.parent)
@@ -382,14 +415,16 @@ class IbrahimIdeaRegressionTest {
             assertEquals(797.0, movement.fromY)
             assertEquals(797.0, movement.toY)
         }
-        val arrived = handCards(scene).last()
-        assertEquals(face(fixture.active.handCards.last()), arrived.card)
-        assertTrue(handCards(scene).all { it.opacity == 0.0 })
-        assertEquals(originalHandPosition, handPane.posX to handPane.posY)
-        assertSameRoots(originalRoots, scene)
-        assertTrue(originalNodes.all { it in componentTree(scene.components) })
-        assertTrue(originalCards.all { it in handCards(scene) })
-        assertTrue(componentTree(scene.components).none { it is CardView })
+        return drawnMovement
+    }
+
+    /** Checks that the deck cover sits above the flying layer and hides the drawn card's origin. */
+    private fun assertCoverHidesDrawnCard(
+        scene: FacultyGameScene,
+        layer: Pane<*>,
+        drawnMovement: MovementAnimation<*>,
+        arrived: GameCardView
+    ) {
         val cover = scene.components.filterIsInstance<Label>().single {
             (it.visual as? ImageVisual)?.path == "images/card-back.png"
         }
@@ -398,22 +433,6 @@ class IbrahimIdeaRegressionTest {
         assertTrue(cover.posY <= drawnMovement.fromY)
         assertTrue(cover.posX + cover.width >= drawnMovement.fromX + arrived.width)
         assertTrue(cover.posY + cover.height >= drawnMovement.fromY + arrived.height)
-        val committed = snapshot(fixture.game)
-
-        finish(animation)
-
-        assertEquals(committed, snapshot(fixture.game))
-        assertSameRoots(originalRoots, scene)
-        assertTrue(originalNodes.all { it in componentTree(scene.components) })
-        assertSame(arrived, handCards(scene).last())
-        assertTrue(handCards(scene).all { it.opacity == 1.0 })
-        assertEquals(0.0, layer.opacity)
-        assertEquals(originalHandPosition, handPane.posX to handPane.posY)
-        assertEquals(
-            listOf(416.0, 490.0, 564.0, 638.0, 712.0),
-            handCards(scene).map { handPane.posX + it.posX }
-        )
-        assertEquals(face(fixture.active.handCards.last()), handCards(scene).last().card)
     }
 
     /** Successive draws retain every mounted table and hand component across both arrivals. */

@@ -20,10 +20,29 @@ class RootService {
             field = value
         }
 
+    /**
+     * Registriert ein Refreshable bei allen relevanten Services.
+     *
+     * Dadurch wird sichergestellt, dass das übergebene Objekt sowohl
+     * vom GameService als auch vom PlayerActionService über
+     * Spieländerungen informiert und entsprechend aktualisiert werden kann.
+     *
+     * @param newRefreshable Das Refreshable, das registriert werden soll.
+     */
     fun addRefreshable(newRefreshable: Refreshable) {
         gameService.addRefreshable(newRefreshable)
         playerActionService.addRefreshable(newRefreshable)
     }
+
+    /**
+     * Fügt mehrere Refreshables zur Liste der registrierten
+     * Aktualisierungsobjekte hinzu.
+     *
+     * Dadurch können die übergebenen Objekte bei Spieländerungen
+     * automatisch über die entsprechenden Refresh-Methoden aktualisiert werden.
+     *
+     * @param newRefreshables Die Refreshables, die hinzugefügt werden sollen.
+     */
     fun addRefreshables(vararg newRefreshables: Refreshable) {
         newRefreshables.forEach { addRefreshable(it) }
     }

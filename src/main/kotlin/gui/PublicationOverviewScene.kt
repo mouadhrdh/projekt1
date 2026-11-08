@@ -9,7 +9,9 @@ import tools.aqua.bgw.util.Font
 /**
  * Zeigt S06a, die Übersicht aller Publikationen eines Spielers
  *
- * Jede Publikation erscheintt als eigener Stapel mit ihrer Kartenanzahl. Ein Klick auf einen Stapel meldet seinen Index über [onPublicationSelected], "Schließen" ruft [onClose] auf
+ * Jede Publikation erscheint als eigener Stapel mit ihrer Kartenanzahl.
+ * Ein Klick auf einen Stapel meldet seinen Index über [onPublicationSelected],
+ * "Schließen" ruft [onClose] auf
  * Die Szene zeigt nur Daten an: Sie ändert weder das Spiel noch die Aktionspunkte
  *
  * Bis zu zwölf Gruppen passen auf eine Seite; weitere Gruppen bleiben über die Seitennavigation erreichbar

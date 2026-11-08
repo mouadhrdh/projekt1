@@ -34,51 +34,82 @@ class InitialHandPlacementTest {
     fun bottomHandArrivalsFitTheTableForEveryPlayerCountAndHandSize() {
         for (playerCount in 2..4) {
             for (handCount in 1..6) {
-                val state = table(playerCount, handCount)
-                val scene = FacultyGameScene()
-                scene.prepareGameStart(state)
-                val surface = greenTableSurface(scene)
-                val marker = playerMarkers(scene).maxBy { it.posY }
-                val name = scene.components.filterIsInstance<Label>().single {
-                    it.text == state.players.first().name
-                }
-                val movements = bottomHandMovements(scene, state)
-                assertEquals(handCount, movements.size)
-
-                movements.forEach { movement ->
-                    val card = movement.componentView
-                    val corners = rotatedCorners(card, movement.toX, movement.toY)
-                    corners.forEach { corner ->
-                        assertTrue(
-                            insideEllipse(corner, surface),
-                            "Bottom hand leaves the green table: players=$playerCount, " +
-                                "hand=$handCount, corner=$corner"
-                        )
-                    }
-                    val centerX = movement.toX + card.width / 2
-                    val centerY = movement.toY + card.height / 2
-                    assertTrue(
-                        hypot(
-                            centerX - (marker.posX + marker.width / 2),
-                            centerY - (marker.posY + marker.height / 2)
-                        ) <= marker.width * 2,
-                        "Bottom hand must stay beside its own player marker."
-                    )
-                    assertFalse(
-                        overlapsLabel(corners, name),
-                        "Bottom hand must not cover its player's name."
-                    )
-                    val settled = componentTree(scene.components).filterIsInstance<Label>()
-                        .single { label ->
-                            isHandBack(label) && label !== card &&
-                                label.posX == movement.toX && label.posY == movement.toY
-                        }
-                    assertEquals(card.width, settled.width)
-                    assertEquals(card.height, settled.height)
-                    assertEquals(card.rotation, settled.rotation)
-                }
+                assertBottomHandFits(playerCount, handCount)
             }
         }
+    }
+
+    /** Checks every bottom-hand arrival for one player count and hand size. */
+    private fun assertBottomHandFits(playerCount: Int, handCount: Int) {
+        val state = table(playerCount, handCount)
+        val scene = FacultyGameScene()
+        scene.prepareGameStart(state)
+        val surface = greenTableSurface(scene)
+        val marker = playerMarkers(scene).maxBy { it.posY }
+        val name = scene.components.filterIsInstance<Label>().single {
+            it.text == state.players.first().name
+        }
+        val movements = bottomHandMovements(scene, state)
+        assertEquals(handCount, movements.size)
+
+        movements.forEach { movement ->
+            val corners = rotatedCorners(movement.componentView, movement.toX, movement.toY)
+            assertCornersOnTable(corners, surface, playerCount, handCount)
+            assertBesideMarkerAndClearOfName(movement, corners, marker, name)
+            assertSettledBackMatches(scene, movement)
+        }
+    }
+
+    /** Checks that every rotated card corner lies on the green table surface. */
+    private fun assertCornersOnTable(
+        corners: List<Point>,
+        surface: Label,
+        playerCount: Int,
+        handCount: Int
+    ) {
+        corners.forEach { corner ->
+            assertTrue(
+                insideEllipse(corner, surface),
+                "Bottom hand leaves the green table: players=$playerCount, " +
+                        "hand=$handCount, corner=$corner"
+            )
+        }
+    }
+
+    /** Checks that a card stays beside its player marker and does not cover the name. */
+    private fun assertBesideMarkerAndClearOfName(
+        movement: MovementAnimation<*>,
+        corners: List<Point>,
+        marker: Label,
+        name: Label
+    ) {
+        val card = movement.componentView
+        val centerX = movement.toX + card.width / 2
+        val centerY = movement.toY + card.height / 2
+        assertTrue(
+            hypot(
+                centerX - (marker.posX + marker.width / 2),
+                centerY - (marker.posY + marker.height / 2)
+            ) <= marker.width * 2,
+            "Bottom hand must stay beside its own player marker."
+        )
+        assertFalse(
+            overlapsLabel(corners, name),
+            "Bottom hand must not cover its player's name."
+        )
+    }
+
+    /** Checks that the settled hand back has the same size and rotation as the moving card. */
+    private fun assertSettledBackMatches(scene: FacultyGameScene, movement: MovementAnimation<*>) {
+        val card = movement.componentView
+        val settled = componentTree(scene.components).filterIsInstance<Label>()
+            .single { label ->
+                isHandBack(label) && label !== card &&
+                        label.posX == movement.toX && label.posY == movement.toY
+            }
+        assertEquals(card.width, settled.width)
+        assertEquals(card.height, settled.height)
+        assertEquals(card.rotation, settled.rotation)
     }
 
     /** The first turn removes the temporary bottom fan and reveals the supplied active hand. */

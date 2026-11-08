@@ -13,6 +13,35 @@ import entity.ResearchCard
  * @property rootService Referenz auf den [RootService], der die aktuelle Spielinstanz verwaltet.
  */
 class PlayerActionService(val rootService: RootService) : AbstractRefreshingService() {
+
+    /** Die gezogenen Karten (1 oder 2), von denen der Spieler bei "Strategie anpassen" eine behält. */
+    private var drawnCards: List<ResearchCard> = emptyList()
+
+    /** Ob die Kartenauswahl für Strategie anpassen noch offen ist. */
+    val isAdjustingStrategy: Boolean
+        get() = drawnCards.isNotEmpty()
+
+    /** Gibt die ausstehenden Karten in der Reihenfolge der angezeigten Auswahl zurück. */
+    internal val strategyChoices: List<ResearchCard>
+        get() = drawnCards.toList()
+
+    /** Verwirft die ausstehende Auswahl der vorherigen Partie. */
+    internal fun resetStrategySelection() {
+        drawnCards = emptyList()
+    }
+
+    /** Weist Spielaktionen zurück, wenn keine laufende Partie vorhanden ist. */
+    private fun requireActiveGame(noGameMessage: String = "Es läuft kein Spiel."): FacultyGame {
+        val game = checkNotNull(rootService.currentGame) { noGameMessage }
+        check(game.endgameTurnsLeft != 0) { "Das Spiel ist bereits beendet." }
+        return game
+    }
+
+    /** Prüft, ob keine Strategieauswahl offen ist. */
+    private fun requireNoPendingStrategy() {
+        check(!isAdjustingStrategy) { "Schließe zuerst Strategie anpassen ab." }
+    }
+
     /**
      * Bremst die Forschung eines gegnerischen Fakultätsmitglieds aus.
      * Dafür werden zwei Aktionspunkte verbraucht und die oberste Karte
@@ -94,34 +123,6 @@ class PlayerActionService(val rootService: RootService) : AbstractRefreshingServ
         val entry = "${faculty.name}: $actionDescription"
         game.log.add(entry)
         println(entry)
-    }
-
-    /** Die gezogenen Karten (1 oder 2), von denen der Spieler bei "Strategie anpassen" eine behält. */
-    private var drawnCards: List<ResearchCard> = emptyList()
-
-    /** Ob die Kartenauswahl für Strategie anpassen noch offen ist. */
-    val isAdjustingStrategy: Boolean
-        get() = drawnCards.isNotEmpty()
-
-    /** Gibt die ausstehenden Karten in der Reihenfolge der angezeigten Auswahl zurück. */
-    internal val strategyChoices: List<ResearchCard>
-        get() = drawnCards.toList()
-
-    /** Verwirft die ausstehende Auswahl der vorherigen Partie. */
-    internal fun resetStrategySelection() {
-        drawnCards = emptyList()
-    }
-
-    /** Weist Spielaktionen zurück, wenn keine laufende Partie vorhanden ist. */
-    private fun requireActiveGame(noGameMessage: String = "Es läuft kein Spiel."): FacultyGame {
-        val game = checkNotNull(rootService.currentGame) { noGameMessage }
-        check(game.endgameTurnsLeft != 0) { "Das Spiel ist bereits beendet." }
-        return game
-    }
-
-    /** Schützt den reservierten Aktionspunkt und die ausstehende Kartenauswahl. */
-    private fun requireNoPendingStrategy() {
-        check(!isAdjustingStrategy) { "Schließe zuerst Strategie anpassen ab." }
     }
 
     /**
