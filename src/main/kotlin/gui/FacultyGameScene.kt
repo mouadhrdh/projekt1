@@ -248,8 +248,9 @@ class FacultyGameScene : BoardGameScene(
         val previous = tableState
         val drawRequested = waitingForRefresh && highlightedAction == GameAction.GAIN_IDEA
         val handIndex = (selection.selectedTarget as? GameTarget.Hand)?.index
-        val research = if (waitingForRefresh && highlightedAction == GameAction.ADVANCE_RESEARCH &&
-            previous != null && handIndex != null) {
+        val isResearchTransition =
+            waitingForRefresh && highlightedAction == GameAction.ADVANCE_RESEARCH
+        val research = if (isResearchTransition && previous != null && handIndex != null) {
             ResearchTransition.from(previous, state, handIndex)
         } else null
         if (research != null) {
@@ -280,7 +281,8 @@ class FacultyGameScene : BoardGameScene(
      */
     fun warmUpDrawAnimation() {
         val state = tableState ?: return
-        if (drawWarmupFinished || isStartingGame || isDrawingCard || waitingForRefresh) return
+        val isBusy = isStartingGame || isDrawingCard || waitingForRefresh
+        if (drawWarmupFinished || isBusy) return
         val layer = animationLayer ?: return
         while (drawSprites.size < 13) {
             val index = drawSprites.size
@@ -605,21 +607,36 @@ class FacultyGameScene : BoardGameScene(
 
     /** Only presents a completed service update; it never draws or spends AP. */
     private fun isSingleCardDraw(before: GameTableState, after: GameTableState): Boolean {
-        if (before.currentPlayerIndex != after.currentPlayerIndex ||
-            before.players.size != after.players.size ||
-            after.handCards.size != before.handCards.size + 1 ||
-            after.handCards.dropLast(1) != before.handCards ||
-            after.drawCount != before.drawCount - 1 ||
-            after.actionPoints != before.actionPoints - 1 ||
-            after.literature != before.literature ||
-            after.discardCount != before.discardCount || after.discardTop != before.discardTop
+        if (
+            before.currentPlayerIndex != after.currentPlayerIndex ||
+            before.players.size != after.players.size
         ) return false
+
+        if (
+            after.handCards.size != before.handCards.size + 1 ||
+            after.handCards.dropLast(1) != before.handCards
+        ) return false
+
+        if (
+            after.drawCount != before.drawCount - 1 ||
+            after.actionPoints != before.actionPoints - 1
+        ) return false
+
+        if (
+            after.literature != before.literature ||
+            after.discardCount != before.discardCount ||
+            after.discardTop != before.discardTop
+        ) return false
+
         return before.players.indices.all { index ->
             val old = before.players[index]
             val new = after.players[index]
             val added = if (index == before.currentPlayerIndex) 1 else 0
-            old.name == new.name && new.handCount == old.handCount + added &&
-                old.research == new.research && old.publications == new.publications
+
+            old.name == new.name &&
+                    new.handCount == old.handCount + added &&
+                    old.research == new.research &&
+                    old.publications == new.publications
         }
     }
 
@@ -1333,7 +1350,9 @@ class FacultyGameScene : BoardGameScene(
     /** Selects an enabled mode, or forwards the immediate idea action. */
     private fun chooseAction(action: GameAction) {
         val state = tableState ?: return
-        if (isStartingGame || isDrawingCard || waitingForRefresh || !hasActionHandler(action) ||
+        val isBlocked = isStartingGame || isDrawingCard || waitingForRefresh ||
+                !hasActionHandler(action)
+        if (isBlocked ||
             !selection.selectAction(action, state.availableActions)) {
             return
         }
@@ -1349,7 +1368,9 @@ class FacultyGameScene : BoardGameScene(
     /** Highlights a valid UI target and forwards it to the host if connected. */
     private fun chooseTarget(target: GameTarget) {
         val state = tableState ?: return
-        if (isStartingGame || isDrawingCard || waitingForRefresh || onTargetSelected == null ||
+        val isBlocked = isStartingGame || isDrawingCard || waitingForRefresh ||
+                onTargetSelected == null
+        if (isBlocked ||
             !selection.selectTarget(target, state)) return
         val action = selection.selectedAction ?: return
         val callback = onTargetSelected ?: return
@@ -1367,7 +1388,8 @@ class FacultyGameScene : BoardGameScene(
 
     /** Blocks repeated submissions until the next render; exceptions remain visible. */
     private fun submit(callback: (() -> Unit)?) {
-        if (callback == null || isStartingGame || isDrawingCard || waitingForRefresh) return
+        if (callback == null) return
+        if( isStartingGame || isDrawingCard || waitingForRefresh) return
         waitingForRefresh = true
         refreshSelectionStyles()
         try {
