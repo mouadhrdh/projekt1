@@ -1,0 +1,510 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900" overflow="hidden">
+  <!-- Staggered client-side loops keep the celebration continuous at any cached image phase. -->
+  <defs><clipPath id="celebration-bounds"><rect width="1440" height="900"/></clipPath></defs>
+  <g clip-path="url(#celebration-bounds)">
+    <g id="piece-0" data-origin="rain" opacity="0.78">
+      <animateMotion dur="7.63s" begin="-5.28s" repeatCount="indefinite" path="M 18.00 -75.34 C -47.00 240 83.00 610 48.67 965.08"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="92" to="452" dur="1.87s" begin="-5.28s" repeatCount="indefinite"/>
+        <circle r="3.0" fill="#FFC83D"/>
+      </g>
+    </g>
+    <g id="piece-1" data-origin="rain" opacity="0.65">
+      <animateMotion dur="8.59s" begin="-3.96s" repeatCount="indefinite" path="M 47.77 -68.56 C -17.23 240 112.77 610 10.00 963.12"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="276" to="-84" dur="2.33s" begin="-3.96s" repeatCount="indefinite"/>
+        <rect x="-2.5" y="-8.5" width="5" height="17" rx="1" fill="#22C6B3"/>
+      </g>
+    </g>
+    <g id="piece-2" data-origin="rain" opacity="0.78">
+      <animateMotion dur="7.00s" begin="-0.58s" repeatCount="indefinite" path="M 77.53 -45.05 C 12.53 240 142.53 610 157.82 953.42"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="184" to="544" dur="3.00s" begin="-0.58s" repeatCount="indefinite"/>
+        <rect x="-3.0" y="-7.5" width="6" height="15" rx="1" fill="#F7F1E3"/>
+      </g>
+    </g>
+    <g id="piece-3" data-origin="rain" opacity="0.69">
+      <animateMotion dur="8.45s" begin="-7.48s" repeatCount="indefinite" path="M 107.30 -83.50 C 42.30 240 172.30 610 63.97 979.51"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="351" to="-9" dur="2.35s" begin="-7.48s" repeatCount="indefinite"/>
+        <rect x="-3.5" y="-8.0" width="7" height="16" rx="1" fill="#FF6B86"/>
+      </g>
+    </g>
+    <g id="piece-4" data-origin="rain" opacity="0.66">
+      <animateMotion dur="7.60s" begin="-2.20s" repeatCount="indefinite" path="M 137.06 -64.54 C 72.06 240 202.06 610 179.80 971.37"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="327" to="687" dur="1.93s" begin="-2.20s" repeatCount="indefinite"/>
+        <rect x="-2.0" y="-8.0" width="4" height="16" rx="1" fill="#77B5E8"/>
+      </g>
+    </g>
+    <g id="piece-5" data-origin="rain" opacity="0.80">
+      <animateMotion dur="6.26s" begin="-5.60s" repeatCount="indefinite" path="M 166.83 -70.15 C 101.83 240 231.83 610 281.40 969.27"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="217" to="-143" dur="2.97s" begin="-5.60s" repeatCount="indefinite"/>
+        <circle r="3.5" fill="#FFC83D"/>
+      </g>
+    </g>
+    <g id="piece-6" data-origin="rain" opacity="0.79">
+      <animateMotion dur="8.35s" begin="-5.52s" repeatCount="indefinite" path="M 196.60 -69.94 C 131.60 240 261.60 610 182.05 966.29"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="21" to="381" dur="2.91s" begin="-5.52s" repeatCount="indefinite"/>
+        <rect x="-2.0" y="-5.0" width="4" height="10" rx="1" fill="#22C6B3"/>
+      </g>
+    </g>
+    <g id="piece-7" data-origin="rain" opacity="0.83">
+      <animateMotion dur="6.08s" begin="-3.94s" repeatCount="indefinite" path="M 226.36 -45.23 C 161.36 240 291.36 610 254.85 960.73"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="29" to="-331" dur="1.70s" begin="-3.94s" repeatCount="indefinite"/>
+        <rect x="-2.0" y="-6.0" width="4" height="12" rx="1" fill="#F7F1E3"/>
+      </g>
+    </g>
+    <g id="piece-8" data-origin="rain" opacity="0.68">
+      <animateMotion dur="6.08s" begin="-3.99s" repeatCount="indefinite" path="M 256.13 -53.91 C 191.13 240 321.13 610 341.09 954.39"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="189" to="549" dur="1.87s" begin="-3.99s" repeatCount="indefinite"/>
+        <rect x="-3.5" y="-7.0" width="7" height="14" rx="1" fill="#FF6B86"/>
+      </g>
+    </g>
+    <g id="piece-9" data-origin="rain" opacity="0.82">
+      <animateMotion dur="6.26s" begin="-2.56s" repeatCount="indefinite" path="M 285.89 -60.89 C 220.89 240 350.89 610 338.98 974.62"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="136" to="-224" dur="2.48s" begin="-2.56s" repeatCount="indefinite"/>
+        <rect x="-3.5" y="-8.0" width="7" height="16" rx="1" fill="#77B5E8"/>
+      </g>
+    </g>
+    <g id="piece-10" data-origin="rain" opacity="0.78">
+      <animateMotion dur="6.04s" begin="-3.23s" repeatCount="indefinite" path="M 315.66 -63.66 C 250.66 240 380.66 610 286.18 973.39"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="101" to="461" dur="3.05s" begin="-3.23s" repeatCount="indefinite"/>
+        <circle r="3.0" fill="#FFC83D"/>
+      </g>
+    </g>
+    <g id="piece-11" data-origin="rain" opacity="0.80">
+      <animateMotion dur="8.15s" begin="-6.40s" repeatCount="indefinite" path="M 345.43 -51.23 C 280.43 240 410.43 610 337.29 953.80"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="298" to="-62" dur="1.69s" begin="-6.40s" repeatCount="indefinite"/>
+        <rect x="-3.0" y="-7.5" width="6" height="15" rx="1" fill="#22C6B3"/>
+      </g>
+    </g>
+    <g id="piece-12" data-origin="rain" opacity="0.67">
+      <animateMotion dur="6.97s" begin="-2.89s" repeatCount="indefinite" path="M 375.19 -47.18 C 310.19 240 440.19 610 290.37 971.79"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="330" to="690" dur="2.27s" begin="-2.89s" repeatCount="indefinite"/>
+        <rect x="-2.5" y="-8.0" width="5" height="16" rx="1" fill="#F7F1E3"/>
+      </g>
+    </g>
+    <g id="piece-13" data-origin="rain" opacity="0.78">
+      <animateMotion dur="7.33s" begin="-6.55s" repeatCount="indefinite" path="M 404.96 -65.09 C 339.96 240 469.96 610 389.89 953.92"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="83" to="-277" dur="2.83s" begin="-6.55s" repeatCount="indefinite"/>
+        <rect x="-2.5" y="-6.0" width="5" height="12" rx="1" fill="#FF6B86"/>
+      </g>
+    </g>
+    <g id="piece-14" data-origin="rain" opacity="0.82">
+      <animateMotion dur="7.69s" begin="-3.19s" repeatCount="indefinite" path="M 434.72 -54.53 C 369.72 240 499.72 610 472.92 965.88"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="152" to="512" dur="2.17s" begin="-3.19s" repeatCount="indefinite"/>
+        <rect x="-2.5" y="-4.5" width="5" height="9" rx="1" fill="#77B5E8"/>
+      </g>
+    </g>
+    <g id="piece-15" data-origin="rain" opacity="0.89">
+      <animateMotion dur="7.97s" begin="-2.76s" repeatCount="indefinite" path="M 464.49 -72.22 C 399.49 240 529.49 610 455.02 976.75"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="11" to="-349" dur="2.58s" begin="-2.76s" repeatCount="indefinite"/>
+        <circle r="3.0" fill="#FFC83D"/>
+      </g>
+    </g>
+    <g id="piece-16" data-origin="rain" opacity="0.79">
+      <animateMotion dur="8.92s" begin="-1.37s" repeatCount="indefinite" path="M 494.26 -72.76 C 429.26 240 559.26 610 602.55 961.22"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="3" to="363" dur="2.03s" begin="-1.37s" repeatCount="indefinite"/>
+        <rect x="-3.5" y="-6.0" width="7" height="12" rx="1" fill="#22C6B3"/>
+      </g>
+    </g>
+    <g id="piece-17" data-origin="rain" opacity="0.76">
+      <animateMotion dur="6.51s" begin="-2.06s" repeatCount="indefinite" path="M 524.02 -70.11 C 459.02 240 589.02 610 550.46 971.83"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="333" to="-27" dur="3.21s" begin="-2.06s" repeatCount="indefinite"/>
+        <rect x="-4.0" y="-7.0" width="8" height="14" rx="1" fill="#F7F1E3"/>
+      </g>
+    </g>
+    <g id="piece-18" data-origin="rain" opacity="0.75">
+      <animateMotion dur="8.69s" begin="-7.12s" repeatCount="indefinite" path="M 553.79 -47.15 C 488.79 240 618.79 610 439.05 950.95"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="226" to="586" dur="2.47s" begin="-7.12s" repeatCount="indefinite"/>
+        <rect x="-3.0" y="-6.0" width="6" height="12" rx="1" fill="#FF6B86"/>
+      </g>
+    </g>
+    <g id="piece-19" data-origin="rain" opacity="0.78">
+      <animateMotion dur="8.63s" begin="-4.83s" repeatCount="indefinite" path="M 583.55 -49.08 C 518.55 240 648.55 610 677.13 979.55"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="116" to="-244" dur="1.83s" begin="-4.83s" repeatCount="indefinite"/>
+        <rect x="-2.5" y="-8.5" width="5" height="17" rx="1" fill="#77B5E8"/>
+      </g>
+    </g>
+    <g id="piece-20" data-origin="rain" opacity="0.75">
+      <animateMotion dur="8.34s" begin="-1.82s" repeatCount="indefinite" path="M 613.32 -77.36 C 548.32 240 678.32 610 707.31 950.99"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="94" to="454" dur="2.15s" begin="-1.82s" repeatCount="indefinite"/>
+        <circle r="3.0" fill="#FFC83D"/>
+      </g>
+    </g>
+    <g id="piece-21" data-origin="rain" opacity="0.67">
+      <animateMotion dur="8.48s" begin="-3.01s" repeatCount="indefinite" path="M 643.09 -80.25 C 578.09 240 708.09 610 574.44 965.41"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="199" to="-161" dur="2.73s" begin="-3.01s" repeatCount="indefinite"/>
+        <rect x="-3.5" y="-8.5" width="7" height="17" rx="1" fill="#22C6B3"/>
+      </g>
+    </g>
+    <g id="piece-22" data-origin="rain" opacity="0.70">
+      <animateMotion dur="8.19s" begin="-1.24s" repeatCount="indefinite" path="M 672.85 -55.51 C 607.85 240 737.85 610 744.96 959.28"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="108" to="468" dur="2.64s" begin="-1.24s" repeatCount="indefinite"/>
+        <rect x="-2.5" y="-6.5" width="5" height="13" rx="1" fill="#F7F1E3"/>
+      </g>
+    </g>
+    <g id="piece-23" data-origin="rain" opacity="0.90">
+      <animateMotion dur="8.42s" begin="-3.37s" repeatCount="indefinite" path="M 702.62 -49.73 C 637.62 240 767.62 610 671.67 971.63"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="4" to="-356" dur="2.96s" begin="-3.37s" repeatCount="indefinite"/>
+        <rect x="-3.5" y="-6.5" width="7" height="13" rx="1" fill="#FF6B86"/>
+      </g>
+    </g>
+    <g id="piece-24" data-origin="rain" opacity="0.85">
+      <animateMotion dur="7.27s" begin="-1.99s" repeatCount="indefinite" path="M 732.38 -84.14 C 667.38 240 797.38 610 844.95 969.29"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="148" to="508" dur="3.21s" begin="-1.99s" repeatCount="indefinite"/>
+        <rect x="-2.5" y="-4.5" width="5" height="9" rx="1" fill="#77B5E8"/>
+      </g>
+    </g>
+    <g id="piece-25" data-origin="rain" opacity="0.83">
+      <animateMotion dur="6.10s" begin="-2.28s" repeatCount="indefinite" path="M 762.15 -50.50 C 697.15 240 827.15 610 719.62 963.04"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="238" to="-122" dur="3.03s" begin="-2.28s" repeatCount="indefinite"/>
+        <circle r="2.0" fill="#FFC83D"/>
+      </g>
+    </g>
+    <g id="piece-26" data-origin="rain" opacity="0.71">
+      <animateMotion dur="6.67s" begin="-3.56s" repeatCount="indefinite" path="M 791.91 -45.53 C 726.91 240 856.91 610 848.73 969.45"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="273" to="633" dur="2.77s" begin="-3.56s" repeatCount="indefinite"/>
+        <rect x="-2.0" y="-4.5" width="4" height="9" rx="1" fill="#22C6B3"/>
+      </g>
+    </g>
+    <g id="piece-27" data-origin="rain" opacity="0.68">
+      <animateMotion dur="7.75s" begin="-4.21s" repeatCount="indefinite" path="M 821.68 -83.44 C 756.68 240 886.68 610 850.08 963.52"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="130" to="-230" dur="2.08s" begin="-4.21s" repeatCount="indefinite"/>
+        <rect x="-4.0" y="-6.0" width="8" height="12" rx="1" fill="#F7F1E3"/>
+      </g>
+    </g>
+    <g id="piece-28" data-origin="rain" opacity="0.86">
+      <animateMotion dur="8.66s" begin="-8.43s" repeatCount="indefinite" path="M 851.45 -75.41 C 786.45 240 916.45 610 903.73 959.07"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="251" to="611" dur="1.99s" begin="-8.43s" repeatCount="indefinite"/>
+        <rect x="-4.0" y="-6.0" width="8" height="12" rx="1" fill="#FF6B86"/>
+      </g>
+    </g>
+    <g id="piece-29" data-origin="rain" opacity="0.69">
+      <animateMotion dur="6.45s" begin="-0.55s" repeatCount="indefinite" path="M 881.21 -44.22 C 816.21 240 946.21 610 783.70 976.58"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="158" to="-202" dur="2.73s" begin="-0.55s" repeatCount="indefinite"/>
+        <rect x="-2.5" y="-6.0" width="5" height="12" rx="1" fill="#77B5E8"/>
+      </g>
+    </g>
+    <g id="piece-30" data-origin="rain" opacity="0.67">
+      <animateMotion dur="7.87s" begin="-7.07s" repeatCount="indefinite" path="M 910.98 -71.75 C 845.98 240 975.98 610 1020.57 950.01"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="144" to="504" dur="1.91s" begin="-7.07s" repeatCount="indefinite"/>
+        <circle r="4.0" fill="#FFC83D"/>
+      </g>
+    </g>
+    <g id="piece-31" data-origin="rain" opacity="0.71">
+      <animateMotion dur="6.63s" begin="-5.61s" repeatCount="indefinite" path="M 940.74 -57.84 C 875.74 240 1005.74 610 838.39 978.58"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="88" to="-272" dur="1.57s" begin="-5.61s" repeatCount="indefinite"/>
+        <rect x="-3.5" y="-7.0" width="7" height="14" rx="1" fill="#22C6B3"/>
+      </g>
+    </g>
+    <g id="piece-32" data-origin="rain" opacity="0.74">
+      <animateMotion dur="7.97s" begin="-2.81s" repeatCount="indefinite" path="M 970.51 -78.18 C 905.51 240 1035.51 610 878.58 953.13"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="133" to="493" dur="3.04s" begin="-2.81s" repeatCount="indefinite"/>
+        <rect x="-2.0" y="-5.5" width="4" height="11" rx="1" fill="#F7F1E3"/>
+      </g>
+    </g>
+    <g id="piece-33" data-origin="rain" opacity="0.80">
+      <animateMotion dur="7.76s" begin="-2.19s" repeatCount="indefinite" path="M 1000.28 -84.09 C 935.28 240 1065.28 610 891.65 979.75"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="139" to="-221" dur="3.10s" begin="-2.19s" repeatCount="indefinite"/>
+        <rect x="-3.5" y="-6.5" width="7" height="13" rx="1" fill="#FF6B86"/>
+      </g>
+    </g>
+    <g id="piece-34" data-origin="rain" opacity="0.75">
+      <animateMotion dur="6.23s" begin="-1.88s" repeatCount="indefinite" path="M 1030.04 -56.59 C 965.04 240 1095.04 610 1037.30 963.53"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="292" to="652" dur="1.61s" begin="-1.88s" repeatCount="indefinite"/>
+        <rect x="-2.5" y="-7.0" width="5" height="14" rx="1" fill="#77B5E8"/>
+      </g>
+    </g>
+    <g id="piece-35" data-origin="rain" opacity="0.66">
+      <animateMotion dur="8.32s" begin="-3.02s" repeatCount="indefinite" path="M 1059.81 -71.44 C 994.81 240 1124.81 610 1078.48 969.40"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="266" to="-94" dur="3.01s" begin="-3.02s" repeatCount="indefinite"/>
+        <circle r="3.5" fill="#FFC83D"/>
+      </g>
+    </g>
+    <g id="piece-36" data-origin="rain" opacity="0.85">
+      <animateMotion dur="6.71s" begin="-2.99s" repeatCount="indefinite" path="M 1089.57 -74.69 C 1024.57 240 1154.57 610 1188.15 963.22"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="44" to="404" dur="1.62s" begin="-2.99s" repeatCount="indefinite"/>
+        <rect x="-3.0" y="-8.0" width="6" height="16" rx="1" fill="#22C6B3"/>
+      </g>
+    </g>
+    <g id="piece-37" data-origin="rain" opacity="0.86">
+      <animateMotion dur="6.96s" begin="-0.41s" repeatCount="indefinite" path="M 1119.34 -41.42 C 1054.34 240 1184.34 610 1042.39 971.92"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="36" to="-324" dur="1.88s" begin="-0.41s" repeatCount="indefinite"/>
+        <rect x="-3.0" y="-7.5" width="6" height="15" rx="1" fill="#F7F1E3"/>
+      </g>
+    </g>
+    <g id="piece-38" data-origin="rain" opacity="0.90">
+      <animateMotion dur="8.29s" begin="-0.90s" repeatCount="indefinite" path="M 1149.11 -69.81 C 1084.11 240 1214.11 610 1226.48 957.02"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="104" to="464" dur="2.26s" begin="-0.90s" repeatCount="indefinite"/>
+        <rect x="-2.0" y="-6.0" width="4" height="12" rx="1" fill="#FF6B86"/>
+      </g>
+    </g>
+    <g id="piece-39" data-origin="rain" opacity="0.76">
+      <animateMotion dur="6.41s" begin="-1.02s" repeatCount="indefinite" path="M 1178.87 -60.73 C 1113.87 240 1243.87 610 1065.33 962.12"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="354" to="-6" dur="2.60s" begin="-1.02s" repeatCount="indefinite"/>
+        <rect x="-2.5" y="-7.5" width="5" height="15" rx="1" fill="#77B5E8"/>
+      </g>
+    </g>
+    <g id="piece-40" data-origin="rain" opacity="0.70">
+      <animateMotion dur="8.97s" begin="-6.60s" repeatCount="indefinite" path="M 1208.64 -65.46 C 1143.64 240 1273.64 610 1206.01 953.03"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="52" to="412" dur="1.71s" begin="-6.60s" repeatCount="indefinite"/>
+        <circle r="2.5" fill="#FFC83D"/>
+      </g>
+    </g>
+    <g id="piece-41" data-origin="rain" opacity="0.89">
+      <animateMotion dur="7.83s" begin="-4.09s" repeatCount="indefinite" path="M 1238.40 -75.87 C 1173.40 240 1303.40 610 1334.29 978.09"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="343" to="-17" dur="3.09s" begin="-4.09s" repeatCount="indefinite"/>
+        <rect x="-4.0" y="-8.5" width="8" height="17" rx="1" fill="#22C6B3"/>
+      </g>
+    </g>
+    <g id="piece-42" data-origin="rain" opacity="0.78">
+      <animateMotion dur="8.66s" begin="-3.76s" repeatCount="indefinite" path="M 1268.17 -40.05 C 1203.17 240 1333.17 610 1313.65 960.20"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="138" to="498" dur="2.09s" begin="-3.76s" repeatCount="indefinite"/>
+        <rect x="-2.0" y="-5.0" width="4" height="10" rx="1" fill="#F7F1E3"/>
+      </g>
+    </g>
+    <g id="piece-43" data-origin="rain" opacity="0.85">
+      <animateMotion dur="7.79s" begin="-2.81s" repeatCount="indefinite" path="M 1297.94 -82.10 C 1232.94 240 1362.94 610 1319.02 963.71"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="124" to="-236" dur="1.87s" begin="-2.81s" repeatCount="indefinite"/>
+        <rect x="-4.0" y="-5.5" width="8" height="11" rx="1" fill="#FF6B86"/>
+      </g>
+    </g>
+    <g id="piece-44" data-origin="rain" opacity="0.69">
+      <animateMotion dur="7.45s" begin="-0.29s" repeatCount="indefinite" path="M 1327.70 -77.03 C 1262.70 240 1392.70 610 1234.05 966.26"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="183" to="543" dur="2.92s" begin="-0.29s" repeatCount="indefinite"/>
+        <rect x="-4.0" y="-5.0" width="8" height="10" rx="1" fill="#77B5E8"/>
+      </g>
+    </g>
+    <g id="piece-45" data-origin="rain" opacity="0.82">
+      <animateMotion dur="7.55s" begin="-2.84s" repeatCount="indefinite" path="M 1357.47 -40.29 C 1292.47 240 1422.47 610 1283.80 955.05"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="133" to="-227" dur="3.19s" begin="-2.84s" repeatCount="indefinite"/>
+        <circle r="2.0" fill="#FFC83D"/>
+      </g>
+    </g>
+    <g id="piece-46" data-origin="rain" opacity="0.69">
+      <animateMotion dur="7.86s" begin="-3.47s" repeatCount="indefinite" path="M 1387.23 -70.12 C 1322.23 240 1452.23 610 1273.22 960.36"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="69" to="429" dur="3.17s" begin="-3.47s" repeatCount="indefinite"/>
+        <rect x="-2.0" y="-6.0" width="4" height="12" rx="1" fill="#22C6B3"/>
+      </g>
+    </g>
+    <g id="piece-47" data-origin="rain" opacity="0.87">
+      <animateMotion dur="8.00s" begin="-6.46s" repeatCount="indefinite" path="M 1417.00 -69.08 C 1352.00 240 1482.00 610 1422.00 955.20"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="308" to="-52" dur="1.68s" begin="-6.46s" repeatCount="indefinite"/>
+        <rect x="-2.0" y="-6.0" width="4" height="12" rx="1" fill="#F7F1E3"/>
+      </g>
+    </g>
+    <g id="piece-48" data-origin="left-cannon" opacity="0.74">
+      <animateMotion dur="3.30s" begin="-1.92s" repeatCount="indefinite" path="M -26.00 684.97 C 121.10 -220 324.01 90 514.49 960"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="351" to="711" dur="2.20s" begin="-1.92s" repeatCount="indefinite"/>
+        <rect x="-2.0" y="-7.0" width="4" height="14" rx="1" fill="#FF6B86"/>
+      </g>
+    </g>
+    <g id="piece-49" data-origin="left-cannon" opacity="0.76">
+      <animateMotion dur="3.56s" begin="-0.06s" repeatCount="indefinite" path="M -26.00 641.50 C 95.39 -220 292.90 90 628.51 960"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="29" to="-331" dur="2.13s" begin="-0.06s" repeatCount="indefinite"/>
+        <rect x="-3.5" y="-5.0" width="7" height="10" rx="1" fill="#77B5E8"/>
+      </g>
+    </g>
+    <g id="piece-50" data-origin="left-cannon" opacity="0.69">
+      <animateMotion dur="3.41s" begin="-3.04s" repeatCount="indefinite" path="M -26.00 652.58 C 165.22 -220 375.65 90 413.09 960"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="278" to="638" dur="2.77s" begin="-3.04s" repeatCount="indefinite"/>
+        <circle r="3.0" fill="#FFC83D"/>
+      </g>
+    </g>
+    <g id="piece-51" data-origin="left-cannon" opacity="0.66">
+      <animateMotion dur="3.66s" begin="-1.67s" repeatCount="indefinite" path="M -26.00 722.97 C 184.61 -220 280.48 90 371.35 960"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="71" to="-289" dur="3.28s" begin="-1.67s" repeatCount="indefinite"/>
+        <rect x="-2.0" y="-6.5" width="4" height="13" rx="1" fill="#22C6B3"/>
+      </g>
+    </g>
+    <g id="piece-52" data-origin="left-cannon" opacity="0.67">
+      <animateMotion dur="4.02s" begin="-3.11s" repeatCount="indefinite" path="M -26.00 696.12 C 141.24 -220 273.79 90 739.12 960"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="313" to="673" dur="2.36s" begin="-3.11s" repeatCount="indefinite"/>
+        <rect x="-3.5" y="-8.0" width="7" height="16" rx="1" fill="#F7F1E3"/>
+      </g>
+    </g>
+    <g id="piece-53" data-origin="left-cannon" opacity="0.87">
+      <animateMotion dur="3.65s" begin="-2.74s" repeatCount="indefinite" path="M -26.00 664.21 C 115.79 -220 466.63 90 553.72 960"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="300" to="-60" dur="1.87s" begin="-2.74s" repeatCount="indefinite"/>
+        <rect x="-2.0" y="-8.5" width="4" height="17" rx="1" fill="#FF6B86"/>
+      </g>
+    </g>
+    <g id="piece-54" data-origin="left-cannon" opacity="0.84">
+      <animateMotion dur="4.21s" begin="-3.46s" repeatCount="indefinite" path="M -26.00 678.49 C 132.49 -220 285.53 90 694.48 960"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="204" to="564" dur="1.83s" begin="-3.46s" repeatCount="indefinite"/>
+        <rect x="-2.5" y="-5.0" width="5" height="10" rx="1" fill="#77B5E8"/>
+      </g>
+    </g>
+    <g id="piece-55" data-origin="left-cannon" opacity="0.80">
+      <animateMotion dur="3.42s" begin="-2.07s" repeatCount="indefinite" path="M -26.00 738.13 C 178.32 -220 319.86 90 602.48 960"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="303" to="-57" dur="2.32s" begin="-2.07s" repeatCount="indefinite"/>
+        <circle r="4.0" fill="#FFC83D"/>
+      </g>
+    </g>
+    <g id="piece-56" data-origin="left-cannon" opacity="0.80">
+      <animateMotion dur="3.77s" begin="-2.51s" repeatCount="indefinite" path="M -26.00 695.37 C 118.76 -220 302.58 90 832.42 960"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="49" to="409" dur="2.45s" begin="-2.51s" repeatCount="indefinite"/>
+        <rect x="-3.0" y="-5.0" width="6" height="10" rx="1" fill="#22C6B3"/>
+      </g>
+    </g>
+    <g id="piece-57" data-origin="left-cannon" opacity="0.74">
+      <animateMotion dur="3.27s" begin="-1.19s" repeatCount="indefinite" path="M -26.00 673.47 C 166.37 -220 266.64 90 368.61 960"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="236" to="-124" dur="2.39s" begin="-1.19s" repeatCount="indefinite"/>
+        <rect x="-4.0" y="-5.5" width="8" height="11" rx="1" fill="#F7F1E3"/>
+      </g>
+    </g>
+    <g id="piece-58" data-origin="left-cannon" opacity="0.81">
+      <animateMotion dur="4.04s" begin="-2.97s" repeatCount="indefinite" path="M -26.00 706.02 C 133.76 -220 446.79 90 377.34 960"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="303" to="663" dur="2.75s" begin="-2.97s" repeatCount="indefinite"/>
+        <rect x="-3.0" y="-7.0" width="6" height="14" rx="1" fill="#FF6B86"/>
+      </g>
+    </g>
+    <g id="piece-59" data-origin="left-cannon" opacity="0.88">
+      <animateMotion dur="4.47s" begin="-1.28s" repeatCount="indefinite" path="M -26.00 698.09 C 117.54 -220 291.36 90 679.88 960"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="110" to="-250" dur="3.23s" begin="-1.28s" repeatCount="indefinite"/>
+        <rect x="-4.0" y="-8.5" width="8" height="17" rx="1" fill="#77B5E8"/>
+      </g>
+    </g>
+    <g id="piece-60" data-origin="right-cannon" opacity="0.78">
+      <animateMotion dur="3.43s" begin="-0.80s" repeatCount="indefinite" path="M 1466.00 716.66 C 1286.77 -220 1056.93 90 648.49 960"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="16" to="376" dur="3.02s" begin="-0.80s" repeatCount="indefinite"/>
+        <circle r="3.5" fill="#FFC83D"/>
+      </g>
+    </g>
+    <g id="piece-61" data-origin="right-cannon" opacity="0.90">
+      <animateMotion dur="3.88s" begin="-1.85s" repeatCount="indefinite" path="M 1466.00 713.25 C 1317.07 -220 1054.38 90 1020.03 960"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="310" to="-50" dur="1.61s" begin="-1.85s" repeatCount="indefinite"/>
+        <rect x="-2.5" y="-7.5" width="5" height="15" rx="1" fill="#22C6B3"/>
+      </g>
+    </g>
+    <g id="piece-62" data-origin="right-cannon" opacity="0.74">
+      <animateMotion dur="3.40s" begin="-2.90s" repeatCount="indefinite" path="M 1466.00 708.35 C 1278.95 -220 997.12 90 978.97 960"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="81" to="441" dur="2.15s" begin="-2.90s" repeatCount="indefinite"/>
+        <rect x="-3.0" y="-5.5" width="6" height="11" rx="1" fill="#F7F1E3"/>
+      </g>
+    </g>
+    <g id="piece-63" data-origin="right-cannon" opacity="0.70">
+      <animateMotion dur="3.92s" begin="-1.37s" repeatCount="indefinite" path="M 1466.00 691.42 C 1323.52 -220 1059.70 90 1089.40 960"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="69" to="-291" dur="2.47s" begin="-1.37s" repeatCount="indefinite"/>
+        <rect x="-4.0" y="-7.0" width="8" height="14" rx="1" fill="#FF6B86"/>
+      </g>
+    </g>
+    <g id="piece-64" data-origin="right-cannon" opacity="0.71">
+      <animateMotion dur="3.43s" begin="-2.50s" repeatCount="indefinite" path="M 1466.00 734.50 C 1293.03 -220 980.09 90 955.83 960"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="81" to="441" dur="2.36s" begin="-2.50s" repeatCount="indefinite"/>
+        <rect x="-4.0" y="-4.5" width="8" height="9" rx="1" fill="#77B5E8"/>
+      </g>
+    </g>
+    <g id="piece-65" data-origin="right-cannon" opacity="0.87">
+      <animateMotion dur="3.87s" begin="-2.67s" repeatCount="indefinite" path="M 1466.00 652.69 C 1276.25 -220 1163.00 90 883.03 960"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="223" to="-137" dur="2.84s" begin="-2.67s" repeatCount="indefinite"/>
+        <circle r="4.0" fill="#FFC83D"/>
+      </g>
+    </g>
+    <g id="piece-66" data-origin="right-cannon" opacity="0.69">
+      <animateMotion dur="4.23s" begin="-2.83s" repeatCount="indefinite" path="M 1466.00 653.85 C 1280.33 -220 1172.75 90 739.71 960"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="163" to="523" dur="3.29s" begin="-2.83s" repeatCount="indefinite"/>
+        <rect x="-3.0" y="-8.0" width="6" height="16" rx="1" fill="#22C6B3"/>
+      </g>
+    </g>
+    <g id="piece-67" data-origin="right-cannon" opacity="0.73">
+      <animateMotion dur="4.49s" begin="-0.77s" repeatCount="indefinite" path="M 1466.00 671.89 C 1273.01 -220 1037.10 90 1066.69 960"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="358" to="-2" dur="3.13s" begin="-0.77s" repeatCount="indefinite"/>
+        <rect x="-2.0" y="-6.5" width="4" height="13" rx="1" fill="#F7F1E3"/>
+      </g>
+    </g>
+    <g id="piece-68" data-origin="right-cannon" opacity="0.73">
+      <animateMotion dur="3.68s" begin="-2.48s" repeatCount="indefinite" path="M 1466.00 695.30 C 1323.86 -220 1183.14 90 918.97 960"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="238" to="598" dur="1.84s" begin="-2.48s" repeatCount="indefinite"/>
+        <rect x="-2.5" y="-8.5" width="5" height="17" rx="1" fill="#FF6B86"/>
+      </g>
+    </g>
+    <g id="piece-69" data-origin="right-cannon" opacity="0.88">
+      <animateMotion dur="3.95s" begin="-2.89s" repeatCount="indefinite" path="M 1466.00 664.47 C 1289.64 -220 1101.15 90 999.33 960"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="307" to="-53" dur="3.21s" begin="-2.89s" repeatCount="indefinite"/>
+        <rect x="-2.5" y="-4.5" width="5" height="9" rx="1" fill="#77B5E8"/>
+      </g>
+    </g>
+    <g id="piece-70" data-origin="right-cannon" opacity="0.74">
+      <animateMotion dur="4.37s" begin="-1.78s" repeatCount="indefinite" path="M 1466.00 733.77 C 1332.28 -220 1048.40 90 764.89 960"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="140" to="500" dur="1.75s" begin="-1.78s" repeatCount="indefinite"/>
+        <circle r="2.5" fill="#FFC83D"/>
+      </g>
+    </g>
+    <g id="piece-71" data-origin="right-cannon" opacity="0.88">
+      <animateMotion dur="4.39s" begin="-2.00s" repeatCount="indefinite" path="M 1466.00 718.92 C 1351.52 -220 973.40 90 877.70 960"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="271" to="-89" dur="1.72s" begin="-2.00s" repeatCount="indefinite"/>
+        <rect x="-3.5" y="-5.5" width="7" height="11" rx="1" fill="#22C6B3"/>
+      </g>
+    </g>
+  </g>
+</svg>

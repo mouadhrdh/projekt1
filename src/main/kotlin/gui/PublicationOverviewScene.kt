@@ -30,6 +30,9 @@ class PublicationOverviewScene(
     background = publicationScrim()
 ) {
 
+    /** Optional click feedback connected by the application before this menu is shown. */
+    internal var soundFeedback: (SoundEffect) -> Unit = {}
+
     /** Höhe des sichtbaren Panels*/
     private val panelHeight = PublicationLayout.overviewPanelHeight(publications.size)
 
@@ -65,6 +68,7 @@ class PublicationOverviewScene(
     /** Zeigt die nächste Seite, sofern noch Veröffentlichungen folgen. */
     internal fun clickNextPage() {
         if (pageIndex + 1 >= PublicationLayout.pageCount(publications.size)) return
+        soundFeedback(SoundEffect.CLICK)
         pageIndex++
         renderPage()
     }
@@ -72,6 +76,7 @@ class PublicationOverviewScene(
     /** Zeigt die vorige Seite, sofern die erste Seite noch nicht erreicht ist. */
     internal fun clickPreviousPage() {
         if (pageIndex == 0) return
+        soundFeedback(SoundEffect.CLICK)
         pageIndex--
         renderPage()
     }
@@ -85,12 +90,17 @@ class PublicationOverviewScene(
      * @param index Index (ab 0) der angeklickten Veröffentlichung
      */
     internal fun clickPublication(index: Int) {
-        onPublicationSelected?.invoke(index)
+        if (index !in publications.indices) return
+        val callback = onPublicationSelected ?: return
+        soundFeedback(SoundEffect.CLICK)
+        callback(index)
     }
 
     /** Verarbeitet einen Klick auf "Schließen"; auch Tests rufen sie direkt auf. */
     internal fun clickClose() {
-        onClose?.invoke()
+        val callback = onClose ?: return
+        soundFeedback(SoundEffect.CLICK)
+        callback()
     }
     /** Fügt den Titel und die Zusammenfassung mit der anzahl der Veröffentlichungen und Karten hinzu*/
     private fun addHeader() {

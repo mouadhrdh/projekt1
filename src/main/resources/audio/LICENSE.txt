@@ -1,0 +1,122 @@
+AUDIO PROVENANCE AND LICENSES
+SoPra 26/27 — GUI sound effects
+Retrieved and adapted 2026-11-08.
+
+The card sounds adapt a single Kenney RPG Audio book-page-flip asset. The button and typing
+sounds adapt Kenney UI/Interface assets; typing uses a soft interface tick.
+
+Source-to-file mapping
+----------------------
+card-move.wav: kenney_rpgaudio/Audio/bookFlip2.ogg
+  One complete contiguous book-page-flip recording, 0.000–0.430454 s;
+  no filtering, layering, repetition, pitch change or time stretching;
+  quiet attenuation, DC removal and 2 ms/12 ms endpoint fades only.
+card-deal.wav: kenney_rpgaudio/Audio/bookFlip2.ogg
+  The same single page-flip cue as card-move.wav, byte-identical.
+  One complete source event per cue; no stacked or repeated segments.
+click.wav: kenney_uiaudio/Audio/mouseclick1.ogg
+  Full source; softened with 160 Hz/9 kHz filter.
+typing.wav: kenney_interfacesounds/Audio/tick_001.ogg
+  Full source; softened with 200 Hz/4.2 kHz filter and quieter level.
+
+All source assets: Kenney (Kenney Vleugels / www.kenney.nl), CC0 1.0.
+Primary creator pages:
+  https://kenney.nl/assets/rpg-audio
+  https://kenney.nl/assets/ui-audio
+  https://kenney.nl/assets/interface-sounds
+Primary creator's Interface Sounds upload:
+  https://opengameart.org/content/interface-sounds
+License: https://creativecommons.org/publicdomain/zero/1.0/
+
+These publicly redistributed CC0 originals and their matching bundled
+license files were obtained from the repository below,
+pinned to commit 45df48c4d45f8716216b1a9e22df0b69cd9f5932:
+https://github.com/ETdoFresh/kenney.nl/tree/45df48c4d45f8716216b1a9e22df0b69cd9f5932/
+The relative paths above identify the exact original files. Each pack's
+License.txt at that same commit is reproduced below. Credit is voluntary
+under CC0; it is retained here for transparent provenance.
+
+Adaptations: decoded from Ogg, converted to 44.1 kHz mono 16-bit PCM WAV,
+trimmed as noted, mild filters as noted, DC removed, short endpoint fades,
+and attenuated to quiet playback levels.
+
+victory.wav: original synthesized composition created for this project.
+C–E–G ascending notes followed by a soft C-major resolution, 1.95 seconds.
+Constructed from mathematical sine oscillators with short harmonic attacks
+and smooth amplitude envelopes, without external samples.
+
+last-round.wav: original synthesized attention chime created for this project.
+Two soft A5-E5 mallet notes, 0.82 seconds including a 60 ms quiet lead-in.
+Constructed from mathematical sine oscillators with quiet harmonic overtones,
+12 ms smooth attacks and faded exponential tails, without external samples.
+
+This file records provenance; it does not change the project's code license.
+
+
+ORIGINAL kenney_rpgaudio/License.txt
+------------------------------------------------------------
+RPG Audio
+
+	by  Kenney Vleugels (Kenney.nl)
+
+			------------------------------
+
+	License (Creative Commons Zero, CC0)
+	http://creativecommons.org/publicdomain/zero/1.0/
+
+	You may use these assets in personal and commercial projects.
+	Credit (Kenney or www.kenney.nl) would be nice but is not mandatory.
+
+			------------------------------
+
+	Donate:   http://support.kenney.nl
+	Request:  http://request.kenney.nl
+
+	Follow on Twitter for updates:
+	@KenneyNL
+
+ORIGINAL kenney_uiaudio/License.txt
+------------------------------------------------------------
+UI SFX Set
+
+	by  Kenney Vleugels (Kenney.nl)
+
+			------------------------------
+
+	License (Creative Commons Zero, CC0)
+	http://creativecommons.org/publicdomain/zero/1.0/
+
+	You may use these assets in personal and commercial projects.
+	Credit (Kenney or www.kenney.nl) would be nice but is not mandatory.
+
+			------------------------------
+
+	Donate:   http://support.kenney.nl
+	Request:  http://request.kenney.nl
+
+	Follow on Twitter for updates:
+	@KenneyNL
+
+ORIGINAL kenney_interfacesounds/License.txt
+------------------------------------------------------------
+Interface Sounds (1.0)
+
+	Created/distributed by Kenney (www.kenney.nl)
+	Creation date: 11-02-2020
+
+			------------------------------
+
+	License: (Creative Commons Zero, CC0)
+	http://creativecommons.org/publicdomain/zero/1.0/
+
+	This content is free to use in personal, educational and commercial projects.
+
+	Support us by crediting Kenney or www.kenney.nl (this is not mandatory)
+
+			------------------------------
+
+	Donate:   http://support.kenney.nl
+	Patreon:  http://patreon.com/kenney/
+
+	Follow on Twitter for updates:
+	http://twitter.com/KenneyNL

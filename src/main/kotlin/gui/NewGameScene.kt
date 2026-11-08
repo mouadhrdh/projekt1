@@ -29,10 +29,13 @@ class NewGameScene : MenuScene(
     height = 900,
     background = CompoundVisual(
         ColorVisual(Color("#172C2A")),
-        ImageVisual("images/start-decorations.png")
+        ImageVisual("images/start-decorations-clean.svg")
     ),
     blurRadius = 0.0
 ) {
+
+    /** UI sounds are injected by the application without coupling the form to an audio device. */
+    internal var soundFeedback: (SoundEffect) -> Unit = {}
 
     /** Form data, independent of BGW components. */
     private val state = PlayerSetupState()
@@ -234,6 +237,10 @@ class NewGameScene : MenuScene(
         nameFields.forEachIndexed { index, field ->
             field.onTextChanged = { name ->
                 if (!updatingFields) {
+                    if (name != state.playerNames[index] && index < state.playerCount &&
+                        field.isVisible && !field.isDisabled) {
+                        soundFeedback(SoundEffect.TYPING)
+                    }
                     state.updateName(index, name)
                     refreshControls()
                 }
@@ -255,6 +262,7 @@ class NewGameScene : MenuScene(
         }
 
         shuffleCheckBox.onCheckedChanged = { selected ->
+            soundFeedback(SoundEffect.CLICK)
             state.selectShuffleOrder(selected)
             refreshControls()
         }
@@ -375,6 +383,13 @@ class NewGameScene : MenuScene(
      * @param button Button receiving the feedback handlers.
      */
     private fun addClickFeedback(button: Button) {
+        val clicked = button.onMouseClicked
+        button.onMouseClicked = { event ->
+            if (!button.isDisabled && clicked != null) {
+                soundFeedback(SoundEffect.CLICK)
+                clicked(event)
+            }
+        }
         button.onMouseEntered = {
             if (!button.isDisabled) {
                 button.opacity = 0.85

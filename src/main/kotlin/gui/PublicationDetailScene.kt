@@ -29,6 +29,9 @@ class PublicationDetailScene(
     background = publicationScrim()
 ) {
 
+    /** Optional click feedback connected by the application before this menu is shown. */
+    internal var soundFeedback: (SoundEffect) -> Unit = {}
+
     /** Oberer rand des sichtbaren panels */
     private val panelTop = publicationPanelTop(PublicationLayout.DETAIL_PANEL_HEIGHT)
 
@@ -52,12 +55,16 @@ class PublicationDetailScene(
      * ohne ein Mausereignis zu erzeugen.
      */
     internal fun clickBackToOverview() {
-        onBackToOverview?.invoke()
+        val callback = onBackToOverview ?: return
+        soundFeedback(SoundEffect.CLICK)
+        callback()
     }
 
     /** Verarbeitet einen Klick auf "Schließen"; auch Tests rufen sie direkt auf. */
     internal fun clickClose() {
-        onClose?.invoke()
+        val callback = onClose ?: return
+        soundFeedback(SoundEffect.CLICK)
+        callback()
     }
 
     /** Fügt den titel und die Zusammenfassung mit der nummer der publikation und ihrer Kartenanzahl hinzu*/

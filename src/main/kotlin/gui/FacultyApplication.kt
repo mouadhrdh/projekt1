@@ -26,6 +26,11 @@ class FacultyApplication : BoardGameApplication(
     /** Shared access to the application services. */
     val rootService = RootService()
 
+    /** One reusable audio session follows the player through menus and new games. */
+    private val gameAudio = GameAudio()
+
+    private val audioControls = AudioControls(gameAudio)
+
     /** Start menu for configuring a new game. */
     val startMenuScene = NewGameScene()
 
@@ -35,9 +40,26 @@ class FacultyApplication : BoardGameApplication(
     /** Verbindet die Spielansicht mit den gemeinsamen Services. */
     val gameSceneController: GameSceneController
 
+    /** Application-wide artwork also fills the margins outside the fitted game scene. */
+    private val normalApplicationBackground = CompoundVisual(
+        ColorVisual(Color("#172C2A")),
+        ImageVisual("images/start-decorations-clean.svg")
+    )
+
+    /** The same dimming used by card-inspection menus, extended to the window margins. */
+    private val dimmedApplicationBackground = CompoundVisual(
+        normalApplicationBackground.copy().children + publicationScrim()
+    )
+
     private val gameoverScene = GameoverScene(
-        onNewGameClicked = { showMenuScene(startMenuScene) },
-        onQuitClicked = { exit() }
+        onNewGameClicked = {
+            setTableOverlayBackground(false)
+            showMenuScene(startMenuScene)
+        },
+        onQuitClicked = {
+            gameAudio.close()
+            exit()
+        }
     )
 
     private var handoverPending = false
@@ -60,6 +82,20 @@ class FacultyApplication : BoardGameApplication(
     init {
         loadInterFonts()
         rootService.addRefreshable(this)
+        onWindowClosed = {
+            gameScene.dismissLastRoundNotice()
+            gameAudio.close()
+        }
+
+        startMenuScene.soundFeedback = gameAudio::play
+        hotseatScene.soundFeedback = gameAudio::play
+        gameScene.soundFeedback = gameAudio::play
+        gameScene.audioControlFactory = audioControls::createButton
+        gameoverScene.soundFeedback = gameAudio::play
+        gameoverScene.stopSoundFeedback = gameAudio::stop
+        startMenuScene.addComponents(audioControls.createButton())
+        hotseatScene.addComponents(audioControls.createButton())
+        gameoverScene.addComponents(audioControls.createButton())
 
         gameScene.onSceneShown = {
             tableVisible = true
@@ -74,12 +110,10 @@ class FacultyApplication : BoardGameApplication(
         gameScene.onSceneHidden = {
             tableVisible = false
             gameScene.dismissPublicationNotice()
+            gameScene.dismissLastRoundNotice()
         }
 
-        background = CompoundVisual(
-            ColorVisual(Color("#172C2A")),
-            ImageVisual("images/start-decorations.png")
-        )
+        setTableOverlayBackground(false)
 
         gameSceneController = GameSceneController(
             rootService, gameScene,
@@ -104,11 +138,13 @@ class FacultyApplication : BoardGameApplication(
     /** Blendet beim Zugwechsel alle privaten Karten bis zur Bestätigung aus. */
     override fun refreshAfterTurnChange() {
         val state = gameSceneController.tableState(showActiveHand = false) ?: return
+        setTableOverlayBackground(false)
         handoverPending = true
         pendingGameStart = null
         publicationController.update(state)
         gameScene.renderHandover(state)
         hotseatScene.setNextPlayer(state.players[state.currentPlayerIndex].name)
+        hotseatScene.prepareEntrance()
         showMenuScene(hotseatScene, 0)
     }
 
@@ -121,6 +157,8 @@ class FacultyApplication : BoardGameApplication(
 
     /** Zeigt die vom Spielservice ermittelte Rangliste als Ergebnisansicht. */
     override fun refreshAfterGameEnd(rangliste: List<Pair<Int, Faculty>>) {
+        gameScene.dismissLastRoundNotice()
+        setTableOverlayBackground(false)
         handoverPending = false
         pendingGameStart = null
         gameSceneController.tableState(showActiveHand = false)?.let(::renderTable)
@@ -142,6 +180,7 @@ class FacultyApplication : BoardGameApplication(
         renderTable(state)
         showGameScene(gameScene)
         hideMenuScene(0)
+        setTableOverlayBackground(false)
     }
 
     private fun renderTable(state: GameTableState) {
@@ -150,11 +189,26 @@ class FacultyApplication : BoardGameApplication(
     }
 
     private fun showTableOverlay(scene: MenuScene) {
-        if (tableAllowsOverlay()) showMenuScene(scene, 0)
+        if (!tableAllowsOverlay()) return
+        when (scene) {
+            is PublicationOverviewScene -> scene.soundFeedback = gameAudio::play
+            is PublicationDetailScene -> scene.soundFeedback = gameAudio::play
+            is ResearchPileScene -> scene.soundFeedback = gameAudio::play
+        }
+        setTableOverlayBackground(true)
+        showMenuScene(scene, 0)
     }
 
     private fun closeTableOverlay() {
-        if (tableAllowsOverlay()) hideMenuScene(0)
+        if (!tableAllowsOverlay()) return
+        hideMenuScene(0)
+        setTableOverlayBackground(false)
+    }
+
+    /** Applies the card-menu scrim to letterbox margins without dimming the table twice. */
+    private fun setTableOverlayBackground(dimmed: Boolean) {
+        val desired = if (dimmed) dimmedApplicationBackground else normalApplicationBackground
+        if (background !== desired) background = desired
     }
 
     private fun tableAllowsOverlay(): Boolean = !handoverPending &&
@@ -180,6 +234,7 @@ class FacultyApplication : BoardGameApplication(
         val start = gameScene.prepareGameStart(state, dealingOrder, onFinished)
         publicationController.update(state)
         hideMenuScene(0)
+        setTableOverlayBackground(false)
         if (tableVisible) {
             pendingGameStart = null
             start()

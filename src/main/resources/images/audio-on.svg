@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="44" viewBox="0 0 48 44">
+  <title>Ton eingeschaltet</title>
+  <rect x="0.5" y="0.5" width="47" height="43" rx="12" fill="#244A3D" stroke="#7AC7B0" stroke-opacity="0.35"/>
+  <g fill="none" stroke="#F4FFF8" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M11 18H17L24 12V32L17 26H11Z"/>
+    <path d="M28.5 17.5C31.5 20 31.5 24 28.5 26.5"/>
+    <path d="M32 13.5C37.5 18 37.5 26 32 30.5"/>
+  </g>
+</svg>

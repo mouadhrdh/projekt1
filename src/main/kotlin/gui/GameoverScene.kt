@@ -33,6 +33,22 @@ class GameoverScene(
     /** Nur die Ergebnisdarstellung wird beim nächsten Aufruf entfernt. */
     private val cardComponents = mutableListOf<ResultComponent>()
 
+    /** Optional short feedback sounds, supplied by the application. */
+    internal var soundFeedback: (SoundEffect) -> Unit = {}
+
+    /** Stops the victory cue when leaving or replacing the result presentation. */
+    internal var stopSoundFeedback: (SoundEffect) -> Unit = {}
+
+    /** Whether the renderer currently displays this result scene. */
+    private var resultSceneVisible = false
+
+    /** Celebration is shown only after a ranking with at least one winner arrives. */
+    private var hasWinnerResults = false
+
+    /** One client-animated decoration, detached whenever the result scene is left. */
+    internal var celebrationOverlay: Label? = null
+        private set
+
     /** Übergibt den Wunsch nach einer neuen Partie an die Anwendung. */
     val newGameButton = Button(
         posX = 480, posY = 765, width = 190, height = 84,
@@ -54,8 +70,23 @@ class GameoverScene(
         background = ColorVisual(Color(BACKGROUND))
         drawBackground()
         addComponents(newGameButton, quitButton)
-        newGameButton.onMouseClicked = { onNewGameClicked() }
-        quitButton.onMouseClicked = { onQuitClicked() }
+        newGameButton.zIndex = 3
+        quitButton.zIndex = 3
+        newGameButton.onMouseClicked = {
+            leaveCelebration()
+            soundFeedback(SoundEffect.CLICK)
+            onNewGameClicked()
+        }
+        quitButton.onMouseClicked = {
+            leaveCelebration()
+            soundFeedback(SoundEffect.CLICK)
+            onQuitClicked()
+        }
+        onSceneShown = {
+            resultSceneVisible = true
+            startCelebration()
+        }
+        onSceneHidden = { leaveCelebration() }
     }
 
     /**
@@ -69,6 +100,8 @@ class GameoverScene(
      */
     fun showWinners(rangliste: List<Pair<Int, Faculty>>) {
         require(rangliste.size <= 4) { "Die Ergebnisansicht unterstützt höchstens vier Spieler." }
+        stopCelebration()
+        hasWinnerResults = rangliste.any { it.first == 1 }
         cardComponents.forEach { removeComponents(it) }
         cardComponents.clear()
         if (rangliste.isEmpty()) return
@@ -90,6 +123,37 @@ class GameoverScene(
             addResultComponent(card)
             left += (slotWidths[index] + GAP) * factor
         }
+        startCelebration()
+    }
+
+    /** A self-contained SVG repeats in the renderer without accumulating BGW timelines or timers. */
+    private fun startCelebration() {
+        if (!resultSceneVisible || !hasWinnerResults || celebrationOverlay != null) return
+        val overlay = Label(
+            posX = 0, posY = 0, width = 1440, height = 900, text = "",
+            visual = ImageVisual("images/winner-confetti.svg")
+        ).apply {
+            isDisabled = true
+            zIndex = 1
+        }
+        celebrationOverlay = overlay
+        addComponents(overlay)
+        soundFeedback(SoundEffect.VICTORY)
+    }
+
+    /** Detaches the animated image so it has no remaining visible renderer clients. */
+    private fun stopCelebration() {
+        val overlay = celebrationOverlay ?: return
+        celebrationOverlay = null
+        stopSoundFeedback(SoundEffect.VICTORY)
+        overlay.visual = ColorVisual.TRANSPARENT
+        removeComponents(overlay)
+    }
+
+    /** Stops before navigation callbacks, including hosts that replace scenes immediately. */
+    private fun leaveCelebration() {
+        resultSceneVisible = false
+        stopCelebration()
     }
 
     /** Zeichnet die vollständige Ellipse ohne eine zugeschnittene Bilddatei. */
@@ -100,25 +164,9 @@ class GameoverScene(
             originalSuit("clubs", 1318, 774, 145, 145, 0.08),
             ellipse(45, 220, 1350, 500, RIM),
             ellipse(51, 226, 1338, 488, "#118558"),
-            resultLabel(620, 8, 200, 60, "\uD83D\uDC51", 40, GOLD),
-            resultLabel(207, 65, 1000, 95, "Spiel beendet", 76, GOLD)
+            resultLabel(620, 8, 200, 60, "\uD83D\uDC51", 40, GOLD).apply { zIndex = 2 },
+            resultLabel(207, 65, 1000, 95, "Spiel beendet", 76, GOLD).apply { zIndex = 2 }
         )
-        // Kleine Dekorationen liegen außerhalb der Texte und bleiben ohne Eingabeaktion.
-        val pieces = listOf(
-            Triple(116, 241, 10.0), Triple(91, 358, 58.0),
-            Triple(47, 455, 11.0), Triple(136, 508, -67.0),
-            Triple(207, 519, -48.0), Triple(55, 586, 8.0),
-            Triple(248, 669, 70.0), Triple(1075, 204, 67.0),
-            Triple(1130, 292, -61.0), Triple(1098, 336, -43.0),
-            Triple(1015, 693, -50.0), Triple(1238, 698, 29.0),
-            Triple(1343, 615, -64.0), Triple(918, 718, -17.0)
-        )
-        pieces.forEachIndexed { index, (x, y, angle) ->
-            addComponents(Label(
-                posX = x, posY = y, width = 11, height = 25, text = "",
-                visual = ColorVisual(Color(if (index in listOf(1, 4, 5, 9, 10, 11, 13)) "#22C6B3" else GOLD))
-            ).apply { rotation = angle; isDisabled = true })
-        }
     }
 
     /** Legt den dekorativen Fächer hinter die eigentliche Gewinnerkarte. */
@@ -249,6 +297,7 @@ class GameoverScene(
 
     /** Merkt sich ausschließlich die Komponenten der aktuellen Rangliste. */
     private fun addResultComponent(component: ResultComponent) {
+        component.zIndex = 2
         cardComponents.add(component)
         addComponents(component)
     }
