@@ -78,16 +78,37 @@ private class GameTablePreviewApplication : BoardGameApplication(
  * Returns sample view data matching S02; no unfinished entity is constructed.
  */
 private fun initialPreviewState(): GameTableState {
-    val players = listOf(
-        // Aktueller Spieler
+    return GameTableState(
+        players = createPreviewPlayers(),
+        currentPlayerIndex = 0,
+        handCards = createPreviewHand(),
+        literature = createPreviewLiterature(),
+        drawCount = 26,
+        discardCount = 0,
+        discardTop = null,
+        actionPoints = 2,
+        lastRound = false,
+        availableActions = setOf(
+            GameAction.ADVANCE_RESEARCH,
+            GameAction.GAIN_IDEA,
+            GameAction.ADJUST_STRATEGY,
+            GameAction.USE_LITERATURE,
+            GameAction.STOP_COMPETITION
+        )
+    )
+}
+
+/**
+ * Creates the sample players displayed in the preview.
+ */
+private fun createPreviewPlayers(): List<PlayerTableState> {
+    return listOf(
         PlayerTableState(
             name = "Spieler 1",
             handCount = 5,
             research = emptyMap(),
             publications = emptyList()
         ),
-
-        // Andere Spieler mit Forschungsstapeln
         PlayerTableState(
             name = "Spieler 2",
             handCount = 5,
@@ -102,7 +123,6 @@ private fun initialPreviewState(): GameTableState {
             ),
             publications = emptyList()
         ),
-
         PlayerTableState(
             name = "Spieler 3",
             handCount = 5,
@@ -114,7 +134,6 @@ private fun initialPreviewState(): GameTableState {
             ),
             publications = emptyList()
         ),
-
         PlayerTableState(
             name = "Spieler 4",
             handCount = 5,
@@ -122,36 +141,31 @@ private fun initialPreviewState(): GameTableState {
             publications = emptyList()
         )
     )
+}
 
-    return GameTableState(
-        players = players,
-        currentPlayerIndex = 0,
-        handCards = listOf(
-            CardFaceState(CardSuit.SPADES, CardValue.TWO),
-            CardFaceState(CardSuit.HEARTS, CardValue.FIVE),
-            CardFaceState(CardSuit.DIAMONDS, CardValue.JACK),
-            CardFaceState(CardSuit.CLUBS, CardValue.EIGHT),
-            CardFaceState(CardSuit.SPADES, CardValue.QUEEN)
-        ),
-        literature = listOf(
-            CardFaceState(CardSuit.SPADES, CardValue.ACE),
-            CardFaceState(CardSuit.HEARTS, CardValue.SEVEN),
-            CardFaceState(CardSuit.DIAMONDS, CardValue.KING),
-            CardFaceState(CardSuit.CLUBS, CardValue.THREE),
-            CardFaceState(CardSuit.SPADES, CardValue.NINE),
-            CardFaceState(CardSuit.HEARTS, CardValue.QUEEN)
-        ),
-        drawCount = 26,
-        discardCount = 0,
-        discardTop = null,
-        actionPoints = 2,
-        lastRound = false,
-        availableActions = setOf(
-            GameAction.ADVANCE_RESEARCH,
-            GameAction.GAIN_IDEA,
-            GameAction.ADJUST_STRATEGY,
-            GameAction.USE_LITERATURE,
-            GameAction.STOP_COMPETITION
-        )
+/**
+ * Creates the sample hand cards for the preview.
+ */
+private fun createPreviewHand(): List<CardFaceState> {
+    return listOf(
+        CardFaceState(CardSuit.SPADES, CardValue.TWO),
+        CardFaceState(CardSuit.HEARTS, CardValue.FIVE),
+        CardFaceState(CardSuit.DIAMONDS, CardValue.JACK),
+        CardFaceState(CardSuit.CLUBS, CardValue.EIGHT),
+        CardFaceState(CardSuit.SPADES, CardValue.QUEEN)
+    )
+}
+
+/**
+ * Creates the sample literature cards for the preview.
+ */
+private fun createPreviewLiterature(): List<CardFaceState> {
+    return listOf(
+        CardFaceState(CardSuit.SPADES, CardValue.ACE),
+        CardFaceState(CardSuit.HEARTS, CardValue.SEVEN),
+        CardFaceState(CardSuit.DIAMONDS, CardValue.KING),
+        CardFaceState(CardSuit.CLUBS, CardValue.THREE),
+        CardFaceState(CardSuit.SPADES, CardValue.NINE),
+        CardFaceState(CardSuit.HEARTS, CardValue.QUEEN)
     )
 }
