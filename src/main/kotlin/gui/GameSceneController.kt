@@ -21,6 +21,9 @@ class GameSceneController(
     private val stopCompetitionHandler =
         StopCompetitionHandler(rootService, scene::showActionError)
 
+    private var observedSoundGame: FacultyGame? = null
+    private var lastRoundAnnounced = false
+
     init {
         scene.onGainIdea = { handleTarget(GameAction.GAIN_IDEA, null) }
         scene.onTargetSelected = { action, target -> handleTarget(action, target) }
@@ -147,6 +150,21 @@ class GameSceneController(
 
     /** Gibt nach einer Aktion den aktuellen Spielzustand an die Anzeige weiter. */
     override fun refreshAfterAction() {
-        tableState()?.let(displayState)
+        val game = rootService.currentGame
+        val state = tableState() ?: return
+        displayState(state)
+        if (game != null) announceLastRound(game, state)
+    }
+
+    /** Sends one final-round cue per game; a muted cue is never replayed. */
+    private fun announceLastRound(game: FacultyGame, state: GameTableState) {
+        if (rootService.currentGame !== game || game.endgameTurnsLeft == 0) return
+        if (observedSoundGame !== game) {
+            observedSoundGame = game
+            lastRoundAnnounced = false
+        }
+        if (!state.lastRound || lastRoundAnnounced) return
+        lastRoundAnnounced = true
+        scene.showLastRoundNotice()
     }
 }

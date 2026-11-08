@@ -17,6 +17,9 @@ internal class ResearchPileScene(
     height = PUBLICATION_SCENE_HEIGHT,
     background = publicationScrim()
 ) {
+    /** Optional click feedback connected by the host before displaying this menu. */
+    internal var soundFeedback: (SoundEffect) -> Unit = {}
+
     init {
         val height = PublicationLayout.DETAIL_PANEL_HEIGHT
         val top = publicationPanelTop(height)
@@ -51,6 +54,6 @@ internal class ResearchPileScene(
             width = 170, height = 48, text = "Schließen",
             font = publicationFont(18, "#12352B", Font.FontWeight.SEMI_BOLD),
             visual = publicationFill("#FFC83D", 8, true)
-        ).apply { onMouseClicked = { onClose() } })
+        ).apply { onMouseClicked = { soundFeedback(SoundEffect.CLICK); onClose() } })
     }
 }
