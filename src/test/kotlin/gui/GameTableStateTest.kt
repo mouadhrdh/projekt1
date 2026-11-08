@@ -211,7 +211,8 @@ class GameTableStateTest {
         assertNull(selection.selectedTarget)
         assertFalse(selection.selectTarget(GameTarget.Hand(0), table()))
     }
-
+    /** Builds a [GameTableState] with sensible defaults, so each test names only what it changes. */
+    @Suppress("LongParameterList")
     private fun table(
         players: List<PlayerTableState> = listOf(
             PlayerTableState("Anna", 2),
