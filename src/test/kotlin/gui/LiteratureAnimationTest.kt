@@ -333,13 +333,17 @@ class LiteratureAnimationTest {
         }
 
         fun literatureViews(scene: FacultyGameScene): List<GameCardView> = scene.components
-            .filterIsInstance<GameCardView>().filter { it.posY in 285.0..293.0 && it.opacity > 0.0 }.sortedBy { it.posX }
+            .filterIsInstance<GameCardView>()
+            .filter { it.posY in 285.0..293.0 && it.opacity > 0.0 }
+            .sortedBy { it.posX }
 
         fun handViews(scene: FacultyGameScene): List<GameCardView> = scene.components.filterIsInstance<Pane<*>>()
             .single { it.posY == 794.0 }.components.filterIsInstance<GameCardView>()
 
         fun actionButton(scene: FacultyGameScene): Button {
-            val label = scene.components.filterIsInstance<Label>().single { it.text == GameAction.USE_LITERATURE.caption }
+            val label = scene.components
+                .filterIsInstance<Label>()
+                .single { it.text == GameAction.USE_LITERATURE.caption }
             val x = label.posX + label.width / 2
             val y = label.posY + label.height / 2
             return scene.components.filterIsInstance<Button>().single { button ->
@@ -359,7 +363,9 @@ class LiteratureAnimationTest {
         }
 
         fun allCards(game: FacultyGame): List<ResearchCard> = game.faculties.flatMap { faculty ->
-            faculty.handCards + faculty.researchActivity.values.flatMap { it.peekAll() } + faculty.publications.flatten()
+            faculty.handCards +
+            faculty.researchActivity.values.flatMap { it.peekAll() } +
+            faculty.publications.flatten()
         } + game.centralLiterature + game.drawStack.peekAll() + game.discardStack.peekAll()
 
         fun snapshot(fixture: Fixture) = Snapshot(
