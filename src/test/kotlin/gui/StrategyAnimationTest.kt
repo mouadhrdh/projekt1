@@ -268,7 +268,9 @@ class StrategyAnimationTest {
         fixture.scene.components.filterIsInstance<GameCardView>().filter { it.posY == 335.0 }.sortedBy { it.posX }
 
     private fun actionButton(scene: FacultyGameScene): Button {
-        val caption = scene.components.filterIsInstance<Label>().single { it.text == GameAction.ADJUST_STRATEGY.caption }
+        val caption = scene.components
+            .filterIsInstance<Label>()
+            .single { it.text == GameAction.ADJUST_STRATEGY.caption }
         val centerX = caption.posX + caption.width / 2
         val centerY = caption.posY + caption.height / 2
         return scene.components.filterIsInstance<Button>().single { button ->

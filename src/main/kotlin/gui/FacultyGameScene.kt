@@ -2204,7 +2204,7 @@ class FacultyGameScene : BoardGameScene(
         if (isStartingGame) return
         val occupiedWidth = state.handCards.size * 64 +
                 (state.handCards.size - 1).coerceAtLeast(0) * 10
-        val firstX = 596.0 - occupiedWidth / 2.0
+
         val hand = requireNotNull(handLayer)
         state.handCards.forEachIndexed { index, card ->
             val target = GameTarget.Hand(index)
