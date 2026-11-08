@@ -12,7 +12,8 @@ import tools.aqua.bgw.util.Font
  * "Zur Übersicht" ruft [onBackToOverview] auf, "Schließen" ruft [onClose] auf
  * Die Szene zeigt nur daten an, sie ändert weder das SPiel noch die AP
  *
- * Passen die Karten nicht mit Abstand nebeneinander, überlappen sie leicht, sodass von jeder Karte der linke Rand mit Wert und Farbe sichtbar bleibt
+ * Passen die Karten nicht mit Abstand nebeneinander, überlappen sie leicht,
+ * sodass von jeder Karte der linke Rand mit Wert und Farbe sichtbar bleibt
  *
  * @param playerName Name des SPielers, dem die Publikation gehört
  * @param publicationNumber Nummer der Publikation, ab 1
@@ -87,9 +88,12 @@ class PublicationDetailScene(
     private fun addCards() {
         addComponents(
             Label(
-                posX = PUBLICATION_PANEL_LEFT + PublicationLayout.PANEL_MARGIN, posY = panelTop + PublicationLayout.CARD_AREA_TOP,
-                width = PUBLICATION_PANEL_WIDTH - 2 * PublicationLayout.PANEL_MARGIN, height = PublicationLayout.CARD_AREA_HEIGHT,
-                text = "", visual = publicationFill("#1B302E", 12)
+                posX = PUBLICATION_PANEL_LEFT + PublicationLayout.PANEL_MARGIN,
+                posY = panelTop + PublicationLayout.CARD_AREA_TOP,
+                width = PUBLICATION_PANEL_WIDTH - 2 * PublicationLayout.PANEL_MARGIN,
+                height = PublicationLayout.CARD_AREA_HEIGHT,
+                text = "",
+                visual = publicationFill("#1B302E", 12)
             ).apply { isDisabled = true }
         )
         val step = PublicationLayout.cardStep(cards.size)

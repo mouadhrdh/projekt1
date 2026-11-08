@@ -41,7 +41,9 @@ class HotseatSceneTest {
 
         assertTrue(labels.any { it.text == "Charlie ist dran" }, "Turn-Label wurde nicht aktualisiert.")
 
-        assertTrue(labels.any { it.text == "Gib das Gerät an Charlie weiter."}, "Anweisung-Label wurde nicht aktualisiert.")
+        assertTrue(labels.any { it.text == "Gib das Gerät an Charlie weiter."},
+            "Anweisung-Label wurde nicht aktualisiert."
+        )
 
     }
 

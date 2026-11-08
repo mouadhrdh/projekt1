@@ -16,7 +16,8 @@ import tools.aqua.bgw.components.uicomponents.Button
 /**
  * Repräsentiert das Overlay für den Hotseat-Modus, das beim Spielerwechsel angezeigt wird.
  *
- * @constructor Erstellt eine neue HotseatScene mit dem Namen des nächsten Spielers und einer Aktion für den Bereit-Button.
+ * @constructor Erstellt eine neue HotseatScene mit dem Namen des nächsten
+ * Spielers und einer Aktion für den Bereit-Button.
  * @param nextPlayerName Der Name des Spielers, der als Nächstes an der Reihe ist.
  * @param onReadyClicked Die Aktion, die beim Klick auf den Bereit-Button ausgeführt wird.
  */
@@ -73,11 +74,11 @@ class HotseatScene(
         }
     }
 
-    fun setNextPlayer(PlayerName: String){
-        this.nextPlayerName = PlayerName
-        playerTurnLabel.text = "$PlayerName ist dran"
+    fun setNextPlayer(playerName: String){
+        this.nextPlayerName = playerName
+        playerTurnLabel.text = "$playerName ist dran"
 
-        instructionLabel.text = "Gib das Gerät an $PlayerName weiter."
+        instructionLabel.text = "Gib das Gerät an $playerName weiter."
     }
 }
 
