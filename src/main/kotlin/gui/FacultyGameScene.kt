@@ -304,10 +304,14 @@ class FacultyGameScene : BoardGameScene(
         }
     }
 
+    /** Whether the selected action is awaiting its service refresh. */
+    private fun isWaitingForAction(action: GameAction): Boolean =
+        waitingForRefresh && highlightedAction == action
+
     /** Recognizes a publication requested by the active player's selected research pile. */
     private fun requestedPublication(previous: GameTableState?, state: GameTableState): PublicationTransition? {
         val researchTarget = selection.selectedTarget as? GameTarget.Research
-        return if (waitingForRefresh && highlightedAction == GameAction.PUBLISH_RESEARCH &&
+        return if (isWaitingForAction(GameAction.PUBLISH_RESEARCH) &&
             previous != null && researchTarget != null) {
             PublicationTransition.from(previous, state, researchTarget)
         } else null
@@ -316,7 +320,7 @@ class FacultyGameScene : BoardGameScene(
     /** Recognizes an accepted request to move an opponent's research card to the discard. */
     private fun requestedCompetition(previous: GameTableState?, state: GameTableState): CompetitionTransition? {
         val researchTarget = selection.selectedTarget as? GameTarget.Research
-        return if (waitingForRefresh && highlightedAction == GameAction.STOP_COMPETITION &&
+        return if (isWaitingForAction(GameAction.STOP_COMPETITION) &&
             previous != null && researchTarget != null) {
             CompetitionTransition.from(previous, state, researchTarget)
         } else null
@@ -325,7 +329,7 @@ class FacultyGameScene : BoardGameScene(
     /** Recognizes the selected literature card in an authoritative service refresh. */
     private fun requestedLiterature(previous: GameTableState?, state: GameTableState): LiteratureTransition? {
         val literatureIndex = (selection.selectedTarget as? GameTarget.Literature)?.index
-        return if (waitingForRefresh && highlightedAction == GameAction.USE_LITERATURE &&
+        return if (isWaitingForAction(GameAction.USE_LITERATURE) &&
             previous != null && literatureIndex != null) {
             LiteratureTransition.from(previous, state, literatureIndex)
         } else null
