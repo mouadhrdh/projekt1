@@ -44,6 +44,7 @@ class PublicationAnimationTest {
         val inventory = allCards(fixture.game)
         val sourceButton = fixture.sourceButton()
         val publicationButton = fixture.publicationButton()
+        val context = PublicationContext(group, roots, pool, publicationButton)
 
         fixture.play()
 
@@ -51,11 +52,8 @@ class PublicationAnimationTest {
         val committed = assertPublicationCommitted(
             fixture,
             before,
-            group,
-            roots,
-            pool,
+            context,
             sourceButton,
-            publicationButton,
             animation
         )
 
@@ -71,13 +69,18 @@ class PublicationAnimationTest {
             fixture,
             animation,
             committed,
-            roots,
-            pool,
-            inventory,
-            publicationButton,
-            group
+            context,
+            inventory
         )
     }
+
+    /** Cards and retained publication widgets shared by the commit and completion checks. */
+    private data class PublicationContext(
+        val group: List<ResearchCard>,
+        val roots: List<ComponentView>,
+        val pool: List<ComponentView>,
+        val publicationButton: Button
+    )
 
     /**
      * Verifies that an accepted publication commits all game changes exactly once.
@@ -89,11 +92,8 @@ class PublicationAnimationTest {
     private fun assertPublicationCommitted(
         fixture: Fixture,
         before: Snapshot,
-        group: List<ResearchCard>,
-        roots: List<ComponentView>,
-        pool: List<ComponentView>,
+        context: PublicationContext,
         sourceButton: Button,
-        publicationButton: Button,
         animation: SequentialAnimation
     ): Snapshot {
         val expectedResearch = before.research.mapIndexed { index, piles ->
@@ -106,7 +106,7 @@ class PublicationAnimationTest {
 
         val expectedGroups = before.publications.mapIndexed { index, groups ->
             if (index == fixture.activeIndex) {
-                groups + listOf(group)
+                groups + listOf(context.group)
             } else {
                 groups
             }
@@ -128,19 +128,19 @@ class PublicationAnimationTest {
         )
 
         assertEquals(1, fixture.refreshes)
-        assertSameWidgets(roots, fixture.scene.components)
-        assertSameWidgets(pool, fixture.spritePool())
+        assertSameWidgets(context.roots, fixture.scene.components)
+        assertSameWidgets(context.pool, fixture.spritePool())
         assertTrue(sourceButton.isDisabled)
-        assertTrue(publicationButton.isDisabled)
+        assertTrue(context.publicationButton.isDisabled)
         assertTrue(fixture.button().isDisabled)
         assertTrue(nextButton(fixture.scene).isDisabled)
 
         val flights = movements(animation)
-        assertEquals(group.map(::imagePath), flights.map { imagePath(it.componentView) })
+        assertEquals(context.group.map(::imagePath), flights.map { imagePath(it.componentView) })
         assertTrue(
             flights.all {
                 it.componentView is Label &&
-                        it.componentView in pool &&
+                        it.componentView in context.pool &&
                         it.persist
             }
         )
@@ -181,11 +181,8 @@ class PublicationAnimationTest {
         fixture: Fixture,
         animation: SequentialAnimation,
         committed: Snapshot,
-        roots: List<ComponentView>,
-        pool: List<ComponentView>,
-        inventory: List<ResearchCard>,
-        publicationButton: Button,
-        group: List<ResearchCard>
+        context: PublicationContext,
+        inventory: List<ResearchCard>
     ) {
         finish(animation)
         finish(animation)
@@ -193,23 +190,23 @@ class PublicationAnimationTest {
         assertNull(fixture.scene.preparedPublicationAnimation)
         assertEquals(committed, snapshot(fixture))
         assertEquals(1, fixture.refreshes)
-        assertSameWidgets(roots, fixture.scene.components)
-        assertSameWidgets(pool, fixture.spritePool())
+        assertSameWidgets(context.roots, fixture.scene.components)
+        assertSameWidgets(context.pool, fixture.spritePool())
         assertEquals(inventory.size, allCards(fixture.game).size)
         assertEquals(inventory.toSet(), allCards(fixture.game).toSet())
         assertEquals(0.0, (fixture.scene.components.first() as Pane<*>).opacity)
         assertFalse(nextButton(fixture.scene).isDisabled)
 
-        click(publicationButton)
+        click(context.publicationButton)
 
         assertEquals(
-            listOf(fixture.activeIndex to listOf(group.map(::face))),
+            listOf(fixture.activeIndex to listOf(context.group.map(::face))),
             fixture.openedPublications
         )
 
         fixture.scene.onPublicationsRequested = null
         fixture.scene.showActionError("Test der Publikationsansicht")
-        assertTrue(publicationButton.isDisabled)
+        assertTrue(context.publicationButton.isDisabled)
         assertEquals(committed, snapshot(fixture))
     }
     /** The source stays readable until the native client is ready, and readiness cannot replay a settled flight. */
