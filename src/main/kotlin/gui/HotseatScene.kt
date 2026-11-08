@@ -16,7 +16,8 @@ import tools.aqua.bgw.components.uicomponents.Button
 /**
  * Repräsentiert das Overlay für den Hotseat-Modus, das beim Spielerwechsel angezeigt wird.
  *
- * @constructor Erstellt eine neue HotseatScene mit dem Namen des nächsten Spielers und einer Aktion für den Bereit-Button.
+ * @constructor Erstellt eine neue HotseatScene mit dem Namen des nächsten
+ * Spielers und einer Aktion für den Bereit-Button.
  * @param nextPlayerName Der Name des Spielers, der als Nächstes an der Reihe ist.
  * @param onReadyClicked Die Aktion, die beim Klick auf den Bereit-Button ausgeführt wird.
  */
