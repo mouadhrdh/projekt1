@@ -237,8 +237,7 @@ class NewGameScene : MenuScene(
         nameFields.forEachIndexed { index, field ->
             field.onTextChanged = { name ->
                 if (!updatingFields) {
-                    if (name != state.playerNames[index] && index < state.playerCount &&
-                        field.isVisible && !field.isDisabled) {
+                    if (name != state.playerNames[index] && isActiveField(index, field)) {
                         soundFeedback(SoundEffect.TYPING)
                     }
                     state.updateName(index, name)
@@ -320,6 +319,14 @@ class NewGameScene : MenuScene(
 
         refreshControls()
     }
+    /**
+     * Whether the row is currently shown and editable.
+     *
+     * @param index Player row index.
+     * @param field The name field of that row.
+     */
+    private fun isActiveField(index: Int, field: TextField): Boolean =
+        index < state.playerCount && field.isVisible && !field.isDisabled
 
     /**
      * Updates selection colors, row visibility, name feedback and button availability.

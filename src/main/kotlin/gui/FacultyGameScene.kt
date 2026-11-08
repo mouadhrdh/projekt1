@@ -283,15 +283,15 @@ class FacultyGameScene : BoardGameScene(
         val handIndex = (selection.selectedTarget as? GameTarget.Hand)?.index
         val literatureIndex = (selection.selectedTarget as? GameTarget.Literature)?.index
         val researchTarget = selection.selectedTarget as? GameTarget.Research
-        val publication = if (waitingForRefresh && highlightedAction == GameAction.PUBLISH_RESEARCH &&
+        val publication = if (isWaitingFor(GameAction.PUBLISH_RESEARCH) &&
             previous != null && researchTarget != null) {
             PublicationTransition.from(previous, state, researchTarget)
         } else null
-        val competition = if (waitingForRefresh && highlightedAction == GameAction.STOP_COMPETITION &&
+        val competition = if (isWaitingFor(GameAction.STOP_COMPETITION) &&
             previous != null && researchTarget != null) {
             CompetitionTransition.from(previous, state, researchTarget)
         } else null
-        val literature = if (waitingForRefresh && highlightedAction == GameAction.USE_LITERATURE &&
+        val literature = if (isWaitingFor(GameAction.USE_LITERATURE) &&
             previous != null && literatureIndex != null) {
             LiteratureTransition.from(previous, state, literatureIndex)
         } else null
@@ -372,8 +372,6 @@ class FacultyGameScene : BoardGameScene(
 
         if (drawWarmupFinished || isBusyPresenting()) return
 
-        val isBusy = isStartingGame || isDrawingCard || waitingForRefresh
-        if (drawWarmupFinished || isBusy) return
 
         val layer = animationLayer ?: return
         addWarmUpSprites(state, layer)
@@ -398,6 +396,9 @@ class FacultyGameScene : BoardGameScene(
 
     /** Whether a deal, a draw or a pending host refresh already blocks input. */
     private fun isBusyPresenting(): Boolean = isStartingGame || isDrawingCard || waitingForRefresh
+    /** Whether the host is expected to answer this exact highlighted action. */
+    private fun isWaitingFor(action: GameAction): Boolean =
+        waitingForRefresh && highlightedAction == action
 
     /** Creates the invisible sprites that the warm-up movement uses. */
     private fun addWarmUpSprites(state: GameTableState, layer: Pane<ComponentView>) {
@@ -1312,7 +1313,8 @@ class FacultyGameScene : BoardGameScene(
         val matchingCards = previousHand.map { it.card } == transition.before.handCards &&
             previousChoices.map { it.card } == transition.before.drawnChoices
         val enoughSprites = drawSprites.size >= previousHand.size + movingChoices.size
-        if (hand == null || layer == null || !matchingCards || !enoughSprites) {
+        val canAnimate = matchingCards && enoughSprites
+        if (hand == null || layer == null || !canAnimate) {
             renderFrame(transition.after)
             return
         }
