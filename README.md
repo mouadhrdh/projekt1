@@ -1,8 +1,7 @@
-# SoPra Projekt 1 (Gruppenprojekt)
+# Excellente Informatik-Forschung
+Card game for 2-4 players, written in Kotlin.
+Group project (SoPra) at TU Dortmund, 2026.
 
-## Wichtige Links
+Built with: Kotlin, Gradle, JUnit 5, detekt, GitLab CI.
 
-* Aktuelle Informationen zu diesem SoPra: https://sopra.cs.tu-dortmund.de/wiki/sopra/26D/start
-* Beispielprojekt Kartenspiel War: https://sopra-gitlab.cs.tu-dortmund.de/internal/bgw-war
-* Beispielprojekt Mau-Mau: https://sopra-gitlab.cs.tu-dortmund.de/internal/bgw-maumau
-* Weitere Links: https://sopra.cs.tu-dortmund.de/wiki/infos/links/
+Run: ./gradlew run
